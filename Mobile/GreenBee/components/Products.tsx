@@ -1,4 +1,3 @@
-import { CustomAlertHost, Alert } from './CustomAlert';
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -8,12 +7,12 @@ import {
   StyleSheet,
   ScrollView,
   Modal,
+  Alert,
   ActivityIndicator,
 } from 'react-native';
 
 import MaterialIcons from '@react-native-vector-icons/material-icons';
 import { Product, useCart } from '../context/CartContext';
-import { useWishlist } from '../context/WishlistContext';
 
 const API_BASE_URL = 'https://online-order-system-1.onrender.com';
 
@@ -38,96 +37,40 @@ type ProductsProps = {
 };
 
 const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPress }) => {
-  const { addToCart, increaseQuantity, decreaseQuantity, cartItems, cartCount } = useCart();
-  const { toggleWishlist, isWishlisted } = useWishlist();
+  const { addToCart, cartCount } = useCart();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  const [selectedProduct, setSelectedProduct] =
-    useState<Product | null>(null);
-
-  const [selectedSize, setSelectedSize] = useState('Medium');
-  const [quantity, setQuantity] = useState(1);
-
-  // Fetch products from backend
-  const fetchProducts = async () => {
-  try {
-    setLoading(true);
-    setError('');
-
-    console.log('API URL:', `${API_BASE_URL}/api/products`);
-
-    const response = await fetch(
-      `${API_BASE_URL}/api/products`,
-      {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-        },
-      },
-    );
-
-    console.log('API Status:', response.status);
-
-    const responseText = await response.text();
-
-    console.log('API Response:', responseText);
-
-    if (!response.ok) {
-      throw new Error(
-        `Server Error: ${response.status} - ${responseText}`,
-      );
-    }
-
-    const data = JSON.parse(responseText);
-
-    if (!data.success || !Array.isArray(data.products)) {
-      throw new Error('Invalid products API response.');
-    }
-
-    const formattedProducts: Product[] = data.products.map(
-      (item: ApiProduct) => ({
-        ...item,
-        id: item.id,
-        name: item.name,
-        price: Number(item.price),
-        image: item.image_path
-          ? {
-              uri: `${API_BASE_URL}/${item.image_path.replace(/^\/+/, '')}`,
-            }
-          : require('../assets/images/apples-p.jpg'),
-      }),
-    );
-
-    setProducts(formattedProducts);
-  } catch (err) {
-    console.log('PRODUCT API ERROR:', err);
-
-    const errorMessage =
-      err instanceof Error ? err.message : String(err);
-
-    setError(errorMessage);
-  } finally {
-    setLoading(false);
-  }
-};
+const filteredProducts = categoryId
+  ? products.filter(
+      product =>
+        String(product.categoryId) === String(categoryId),
+    )
+  : products;
 
   useEffect(() => {
-    fetchProducts();
+    loadProducts();
   }, []);
 
-  // Check whether product is Banana
-  const isBanana = (product: Product) =>
-    product.name.toLowerCase().includes('banana');
+  const loadProducts = async () => {
+    try {
+      setLoading(true);
+      setError('');
 
-  // Add product to cart
+      const data = await fetchProducts();
+      setProducts(data);
+    } catch (err) {
+      console.error('Unable to load products:', err);
+      setError('Unable to load products. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleAddToCart = (product: Product) => {
-    if (isBanana(product)) {
-      setSelectedProduct(product);
-      setSelectedSize('Medium');
-      setQuantity(1);
+    if (product.stock !== undefined && product.stock <= 0) {
+      Alert.alert('Out of Stock', `${product.name} is currently unavailable.`);
       return;
     }
 
@@ -139,288 +82,103 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
     );
   };
 
-  // Add Banana with selected size and quantity
-  const handleBananaAddToCart = () => {
-    if (!selectedProduct) return;
-
-    for (let i = 0; i < quantity; i++) {
-      addToCart(selectedProduct, selectedSize);
-    }
-
-    Alert.alert(
-      'Added to Cart',
-      `${quantity} ${selectedProduct.name} added successfully!`,
-    );
-
-    setSelectedProduct(null);
-  };
-
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <CustomAlertHost />
       {/* Heading */}
       <View style={styles.headingContainer}>
-        {onBack && <TouchableOpacity onPress={onBack} style={styles.backButton}><Text style={styles.backButtonText}>‹  Back</Text></TouchableOpacity>}
-        <Text style={styles.heading}>{categoryName ? categoryName.toUpperCase() : 'OUR PRODUCTS'}</Text>
-
+        <Text style={styles.heading}>OUR PRODUCTS</Text>
         <Text style={styles.subheading}>
           Freshness delivered to your doorstep
         </Text>
       </View>
 
-      {/* Cart Information */}
       <View style={styles.cartInfo}>
         <Text style={styles.cartText}>
           Cart Items: {cartCount}
         </Text>
       </View>
 
-      {/* Loading */}
-      {loading && (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#238B45" />
-
-          <Text style={styles.loadingText}>
-            Loading products...
+      {loading ? (
+        <ActivityIndicator size="large" color="#238B45" />
+      ) : error ? (
+        <View style={{ alignItems: 'center', marginTop: 20 }}>
+          <Text style={{ color: '#E53935', marginBottom: 12 }}>
+            {error}
           </Text>
-        </View>
-      )}
-
-      {/* Error */}
-      {!loading && error !== '' && (
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>{error}</Text>
 
           <TouchableOpacity
-            style={styles.retryButton}
-            onPress={fetchProducts}
+            style={styles.addButton}
+            onPress={loadProducts}
           >
-            <Text style={styles.addButtonText}>RETRY</Text>
+            <Text style={styles.addButtonText}>TRY AGAIN</Text>
           </TouchableOpacity>
         </View>
-      )}
-
-      {/* Product Grid */}
-      {!loading && !error && (
+      ) : filteredProducts.length === 0 ? (
+        <Text style={{ textAlign: 'center', color: '#777' }}>
+          No products available.
+        </Text>
+      ) : (
         <View style={styles.productGrid}>
-          {products
-            .filter(
-              product =>
-                !categoryName ||
-                String(
-                  (product as any).category_name ||
-                    (product as any).category ||
-                    '',
-                ).toLowerCase() === categoryName.toLowerCase(),
-            )
-            .map(product => (
-              <View style={styles.productCard} key={product.id}>
-                {/* Product image */}
-                <TouchableOpacity
-                  style={styles.productImageWrap}
-                  activeOpacity={0.9}
-                  onPress={() =>
-                    onProductPress?.(product as ApiProduct & Product)
-                  }
-                >
-                  <Image
-                    source={product.image}
-                    style={styles.productImage}
-                    resizeMode="contain"
-                  />
-                </TouchableOpacity>
+          {products.filter(product => !categoryName || String((product as any).category_name || (product as any).category || '').toLowerCase() === categoryName.toLowerCase()).map(product => {
+            return (
+              <TouchableOpacity
+                style={styles.productCard}
+                key={product.id}
+                activeOpacity={0.88}
+                onPress={() => onProductPress?.(product as ApiProduct & Product)}
+              >
 
-                {/* Wishlist heart */}
-                <TouchableOpacity
-                  style={styles.heartButton}
-                  onPress={() => toggleWishlist(product)}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    isWishlisted(product.id)
-                      ? `Remove ${product.name} from wishlist`
-                      : `Add ${product.name} to wishlist`
-                  }
-                >
-                  <MaterialIcons
-                    name={isWishlisted(product.id) ? 'favorite' : 'favorite-border'}
-                    size={19}
-                    color={isWishlisted(product.id) ? '#E53935' : '#777777'}
-                  />
-                </TouchableOpacity>
+                {/* Product Image */}
+                <Image
+                  source={product.image}
+                  style={styles.productImage}
+                  resizeMode="cover"
+                />
 
-                <Text style={styles.productName} numberOfLines={1}>
+                {/* Product Name */}
+                <Text style={styles.productName}>
                   {product.name}
                 </Text>
+                </TouchableOpacity>
 
-                <View style={styles.productBottomRow}>
-                  <Text style={styles.productPrice} numberOfLines={1}>
-                    ₹{product.price.toFixed(2)}
+
+                {/* Product Price */}
+                <Text style={styles.productPrice}>
+                  ₹{product.price.toFixed(2)}
+                </Text>
+
+                {/* Add to Cart */}
+                <TouchableOpacity
+                  style={styles.addButton}
+                  onPress={() => handleAddToCart(product)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.addButtonText}>
+                    {isBanana(product)
+                      ? 'SELECT OPTIONS'
+                      : 'ADD TO CART'}
                   </Text>
+                </TouchableOpacity>
+              </TouchableOpacity>
+            );
+          })}
 
-                  {(() => {
-                    const matchingCartItems = cartItems.filter(item => item.id === product.id);
-                    const itemQuantity = matchingCartItems.reduce((sum, item) => sum + item.quantity, 0);
-                    const quantityItem = matchingCartItems[0];
-
-                    if (itemQuantity > 0 && quantityItem) {
-                      return (
-                        <View style={styles.quantityStepper}>
-                          <TouchableOpacity
-                            style={styles.stepperButton}
-                            onPress={() => decreaseQuantity(product.id, quantityItem.size)}
-                            activeOpacity={0.7}
-                            accessibilityLabel={`Decrease ${product.name} quantity`}
-                          >
-                            <MaterialIcons name="remove" size={17} color="#238B45" />
-                          </TouchableOpacity>
-                          <Text style={styles.stepperCount}>{itemQuantity}</Text>
-                          <TouchableOpacity
-                            style={[styles.stepperButton, styles.stepperPlusButton]}
-                            onPress={() => addToCart(product, quantityItem.size)}
-                            activeOpacity={0.7}
-                            accessibilityLabel={`Increase ${product.name} quantity`}
-                          >
-                            <MaterialIcons name="add" size={17} color="#FFFFFF" />
-                          </TouchableOpacity>
-                        </View>
-                      );
-                    }
-
-                    return (
-                      <TouchableOpacity
-                        style={styles.addButton}
-                        onPress={() => handleAddToCart(product)}
-                        activeOpacity={0.8}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Add ${product.name} to cart`}
-                      >
-                        <MaterialIcons name="add" size={21} color="#FFFFFF" />
-                      </TouchableOpacity>
-                    );
-                  })()}
-                </View>
-              </View>
-            ))}
-
-          {products.filter(
-            product =>
-              !categoryName ||
-              String(
-                (product as any).category_name ||
-                  (product as any).category ||
-                  '',
-              ).toLowerCase() === categoryName.toLowerCase(),
-          ).length === 0 && (
-            <Text style={styles.emptyText}>No products available.</Text>
+          {products.length === 0 && (
+            <Text style={styles.emptyText}>
+              No products available.
+            </Text>
           )}
         </View>
       )}
-
-      {/* Banana Size and Quantity Modal */}
-      <Modal
-        visible={selectedProduct !== null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSelectedProduct(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>
-              Select Banana Options
-            </Text>
-
-            {/* Size Selection */}
-            <Text style={styles.modalLabel}>
-              Choose Size
-            </Text>
-
-            <View style={styles.sizeContainer}>
-              {['Small', 'Medium', 'Large'].map(size => (
-                <TouchableOpacity
-                  key={size}
-                  style={[
-                    styles.sizeButton,
-                    selectedSize === size &&
-                      styles.selectedSizeButton,
-                  ]}
-                  onPress={() => setSelectedSize(size)}
-                >
-                  <Text
-                    style={[
-                      styles.sizeText,
-                      selectedSize === size &&
-                        styles.selectedSizeText,
-                    ]}
-                  >
-                    {size}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* Quantity Selection */}
-            <Text style={styles.modalLabel}>
-              Quantity
-            </Text>
-
-            <View style={styles.quantityContainer}>
-              <TouchableOpacity
-                style={styles.quantityButton}
-                onPress={() =>
-                  setQuantity(Math.max(1, quantity - 1))
-                }
-              >
-                <Text style={styles.quantityButtonText}>
-                  −
-                </Text>
-              </TouchableOpacity>
-
-              <Text style={styles.quantityText}>
-                {quantity}
-              </Text>
-
-              <TouchableOpacity
-                style={styles.quantityButton}
-                onPress={() => setQuantity(quantity + 1)}
-              >
-                <Text style={styles.quantityButtonText}>
-                  +
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Add Banana */}
-            <TouchableOpacity
-              style={styles.modalAddButton}
-              onPress={handleBananaAddToCart}
-            >
-              <Text style={styles.addButtonText}>
-                ADD TO CART
-              </Text>
-            </TouchableOpacity>
-
-            {/* Cancel */}
-            <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={() => setSelectedProduct(null)}
-            >
-              <Text style={styles.cancelText}>
-                CANCEL
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </ScrollView>
   );
 };
 
-// Styles
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -430,9 +188,6 @@ const styles = StyleSheet.create({
     padding: 15,
     paddingBottom: 30,
   },
-
-  backButton: { alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 4 },
-  backButtonText: { color: '#238B45', fontSize: 14, fontWeight: '700' },
 
   headingContainer: {
     alignItems: 'center',
@@ -461,6 +216,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#238B45',
   },
+
+productPressArea: {
+  width: '100%',
+  alignItems: 'center',
+},
 
   productGrid: {
     flexDirection: 'row',
@@ -578,41 +338,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 11,
     fontWeight: 'bold',
-  },
-
-  loadingContainer: {
-    padding: 30,
-    alignItems: 'center',
-  },
-
-  loadingText: {
-    marginTop: 10,
-    color: '#777',
-  },
-
-  errorContainer: {
-    padding: 20,
-    alignItems: 'center',
-  },
-
-  errorText: {
-    color: 'red',
-    marginBottom: 10,
-    textAlign: 'center',
-  },
-
-  retryButton: {
-    backgroundColor: '#238B45',
-    borderRadius: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 25,
-  },
-
-  emptyText: {
-    width: '100%',
-    textAlign: 'center',
-    color: '#777',
-    padding: 20,
   },
 
   modalOverlay: {
