@@ -1,3 +1,4 @@
+import { Alert } from './CustomAlert';
 
 import React, { useState } from 'react';
 
@@ -10,7 +11,6 @@ import {
   ScrollView,
   StyleSheet,
   StatusBar,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 

@@ -22,7 +22,7 @@ function Appy() {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/users",
+        "https://online-order-system-1.onrender.com/api/users",
         {
           method: "POST",
           headers: {

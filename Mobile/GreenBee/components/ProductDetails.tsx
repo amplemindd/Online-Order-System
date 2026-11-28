@@ -1,3 +1,4 @@
+import { Alert } from './CustomAlert';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -11,7 +12,6 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   Dimensions,
-  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@react-native-vector-icons/feather';

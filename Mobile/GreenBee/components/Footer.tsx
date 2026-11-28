@@ -1,3 +1,4 @@
+import { Alert } from './CustomAlert';
 import React, { useState } from 'react';
 import {
   View,
@@ -7,7 +8,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Linking,
-  Alert,
   TextInput,
   ScrollView,
 } from 'react-native';

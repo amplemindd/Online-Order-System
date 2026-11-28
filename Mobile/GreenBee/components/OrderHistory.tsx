@@ -1,3 +1,4 @@
+import { Alert } from './CustomAlert';
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -7,7 +8,6 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Alert,
   RefreshControl,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';

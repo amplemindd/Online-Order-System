@@ -1,3 +1,4 @@
+import { CustomAlertHost, Alert } from './CustomAlert';
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -7,11 +8,12 @@ import {
   StyleSheet,
   ScrollView,
   Modal,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 
+import MaterialIcons from '@react-native-vector-icons/material-icons';
 import { Product, useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 
 const API_BASE_URL = 'https://online-order-system-1.onrender.com';
 
@@ -36,7 +38,8 @@ type ProductsProps = {
 };
 
 const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPress }) => {
-  const { addToCart, cartCount } = useCart();
+  const { addToCart, increaseQuantity, decreaseQuantity, cartItems, cartCount } = useCart();
+  const { toggleWishlist, isWishlisted } = useWishlist();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -158,6 +161,7 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <CustomAlertHost />
       {/* Heading */}
       <View style={styles.headingContainer}>
         {onBack && <TouchableOpacity onPress={onBack} style={styles.backButton}><Text style={styles.backButtonText}>‹  Back</Text></TouchableOpacity>}
@@ -203,52 +207,116 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
       {/* Product Grid */}
       {!loading && !error && (
         <View style={styles.productGrid}>
-          {products.filter(product => !categoryName || String((product as any).category_name || (product as any).category || '').toLowerCase() === categoryName.toLowerCase()).map(product => {
-            return (
-              <TouchableOpacity
-                style={styles.productCard}
-                key={product.id}
-                activeOpacity={0.88}
-                onPress={() => onProductPress?.(product as ApiProduct & Product)}
-              >
+          {products
+            .filter(
+              product =>
+                !categoryName ||
+                String(
+                  (product as any).category_name ||
+                    (product as any).category ||
+                    '',
+                ).toLowerCase() === categoryName.toLowerCase(),
+            )
+            .map(product => (
+              <View style={styles.productCard} key={product.id}>
+                {/* Product image */}
+                <TouchableOpacity
+                  style={styles.productImageWrap}
+                  activeOpacity={0.9}
+                  onPress={() =>
+                    onProductPress?.(product as ApiProduct & Product)
+                  }
+                >
+                  <Image
+                    source={product.image}
+                    style={styles.productImage}
+                    resizeMode="contain"
+                  />
+                </TouchableOpacity>
 
-                {/* Product Image */}
-                <Image
-                  source={product.image}
-                  style={styles.productImage}
-                  resizeMode="cover"
-                />
+                {/* Wishlist heart */}
+                <TouchableOpacity
+                  style={styles.heartButton}
+                  onPress={() => toggleWishlist(product)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    isWishlisted(product.id)
+                      ? `Remove ${product.name} from wishlist`
+                      : `Add ${product.name} to wishlist`
+                  }
+                >
+                  <MaterialIcons
+                    name={isWishlisted(product.id) ? 'favorite' : 'favorite-border'}
+                    size={19}
+                    color={isWishlisted(product.id) ? '#E53935' : '#777777'}
+                  />
+                </TouchableOpacity>
 
-                {/* Product Name */}
-                <Text style={styles.productName}>
+                <Text style={styles.productName} numberOfLines={1}>
                   {product.name}
                 </Text>
 
-                {/* Product Price */}
-                <Text style={styles.productPrice}>
-                  ₹{product.price.toFixed(2)}
-                </Text>
-
-                {/* Add to Cart */}
-                <TouchableOpacity
-                  style={styles.addButton}
-                  onPress={() => handleAddToCart(product)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.addButtonText}>
-                    {isBanana(product)
-                      ? 'SELECT OPTIONS'
-                      : 'ADD TO CART'}
+                <View style={styles.productBottomRow}>
+                  <Text style={styles.productPrice} numberOfLines={1}>
+                    ₹{product.price.toFixed(2)}
                   </Text>
-                </TouchableOpacity>
-              </TouchableOpacity>
-            );
-          })}
 
-          {products.length === 0 && (
-            <Text style={styles.emptyText}>
-              No products available.
-            </Text>
+                  {(() => {
+                    const matchingCartItems = cartItems.filter(item => item.id === product.id);
+                    const itemQuantity = matchingCartItems.reduce((sum, item) => sum + item.quantity, 0);
+                    const quantityItem = matchingCartItems[0];
+
+                    if (itemQuantity > 0 && quantityItem) {
+                      return (
+                        <View style={styles.quantityStepper}>
+                          <TouchableOpacity
+                            style={styles.stepperButton}
+                            onPress={() => decreaseQuantity(product.id, quantityItem.size)}
+                            activeOpacity={0.7}
+                            accessibilityLabel={`Decrease ${product.name} quantity`}
+                          >
+                            <MaterialIcons name="remove" size={17} color="#238B45" />
+                          </TouchableOpacity>
+                          <Text style={styles.stepperCount}>{itemQuantity}</Text>
+                          <TouchableOpacity
+                            style={[styles.stepperButton, styles.stepperPlusButton]}
+                            onPress={() => addToCart(product, quantityItem.size)}
+                            activeOpacity={0.7}
+                            accessibilityLabel={`Increase ${product.name} quantity`}
+                          >
+                            <MaterialIcons name="add" size={17} color="#FFFFFF" />
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    }
+
+                    return (
+                      <TouchableOpacity
+                        style={styles.addButton}
+                        onPress={() => handleAddToCart(product)}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Add ${product.name} to cart`}
+                      >
+                        <MaterialIcons name="add" size={21} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    );
+                  })()}
+                </View>
+              </View>
+            ))}
+
+          {products.filter(
+            product =>
+              !categoryName ||
+              String(
+                (product as any).category_name ||
+                  (product as any).category ||
+                  '',
+              ).toLowerCase() === categoryName.toLowerCase(),
+          ).length === 0 && (
+            <Text style={styles.emptyText}>No products available.</Text>
           )}
         </View>
       )}
@@ -402,51 +470,108 @@ const styles = StyleSheet.create({
 
   productCard: {
     width: '48%',
-    backgroundColor: '#fff',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
-    padding: 10,
+    padding: 9,
+    paddingBottom: 10,
     marginBottom: 15,
+    borderWidth: 1,
+    borderColor: '#EEF1EE',
+    position: 'relative',
+    elevation: 2,
+  },
+
+  productImageWrap: {
+    width: '100%',
+    height: 115,
+    backgroundColor: '#F8FAF8',
+    borderRadius: 8,
     alignItems: 'center',
-    elevation: 3,
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
 
   heartButton: {
-    alignSelf: 'flex-end',
-    padding: 5,
-  },
-
-  heart: {
-    fontSize: 23,
-    color: '#E53935',
+    position: 'absolute',
+    top: 13,
+    right: 13,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 2,
+    zIndex: 2,
   },
 
   productImage: {
     width: '100%',
-    height: 125,
-    borderRadius: 8,
+    height: '100%',
   },
 
   productName: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    marginTop: 10,
-    color: '#333',
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 9,
+    color: '#263238',
+  },
+
+  productBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 5,
+    minHeight: 32,
   },
 
   productPrice: {
-    fontSize: 16,
-    fontWeight: 'bold',
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
     color: '#238B45',
-    marginVertical: 8,
+    marginTop: 0,
+    marginRight: 8,
   },
 
   addButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
     backgroundColor: '#238B45',
-    borderRadius: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 5,
-    width: '100%',
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  quantityStepper: {
+    height: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#238B45',
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+  },
+
+  stepperButton: {
+    width: 30,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+
+  stepperPlusButton: {
+    backgroundColor: '#238B45',
+  },
+
+  stepperCount: {
+    minWidth: 25,
+    textAlign: 'center',
+    color: '#238B45',
+    fontSize: 13,
+    fontWeight: '700',
   },
 
   addButtonText: {
