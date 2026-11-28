@@ -1,5 +1,3 @@
-import { CustomAlertHost } from './CustomAlert';
-import { Alert } from './CustomAlert';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
@@ -12,20 +10,20 @@ import {
   TouchableOpacity,
   Pressable,
   ScrollView,
+  Alert,
   Animated,
   Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@react-native-vector-icons/feather';
 import MaterialIcons from '@react-native-vector-icons/material-icons';
-import { useAuth } from '../context/AuthContext';
+
 import Navbar from './Navbar';
 import Banner from './Banner';
 import CategorySidebar from './CategorySidebar';
 import Products from './Products';
 import Cart from './Cart';
-import { Product, useCart } from '../context/CartContext';
-import { useWishlist } from '../context/WishlistContext';
+import { useCart } from '../context/CartContext';
 import Wishlist from './Wishlist';
 import Checkout from './Checkout';
 import Login from './Login';
@@ -41,12 +39,12 @@ import NotFound from './NotFound';
 import OrderHistory from './OrderHistory';
 import ProductDetails from './ProductDetails';
 
-const API_BASE = "https://online-order-system-1.onrender.com/api";
+const API_BASE = "http://10.0.2.2:5000/api";
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const SIDEBAR_WIDTH = Math.min(SCREEN_WIDTH * 0.78, 320);
 
 
-const SERVER_URL = "https://online-order-system-1.onrender.com";
+const SERVER_URL = "http://10.0.2.2:5000";
 
 const getImageUrl = (imagePath?: string | null) => {
   if (!imagePath) return undefined;
@@ -81,11 +79,9 @@ const Home: React.FC = () => {
   const [pagesOpen, setPagesOpen] = useState(false);
   const [showProducts, setShowProducts] = useState(false);
   const [showCart, setShowCart] = useState(false);
-  const { cartCount, cartItems, addToCart, decreaseQuantity } = useCart();
-  const { toggleWishlist, isWishlisted } = useWishlist();
+  const { cartCount } = useCart();
   const [showWishlist, setShowWishlist] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
-  const { user, logout } = useAuth();
   const [showLogin, setShowLogin] = useState(false);
   const [showRegistration, setShowRegistration] = useState(false);
   const [showAboutUs, setShowAboutUs] = useState(false);
@@ -116,7 +112,7 @@ const [showOrderHistory, setShowOrderHistory] = useState(false);
     if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
       return imagePath;
     }
-    return `https://online-order-system-1.onrender.com/${imagePath.replace(/^\/+/, '')}`;
+    return `http://10.0.2.2:5000/${imagePath.replace(/^\/+/, '')}`;
   };
 
   useEffect(() => {
@@ -336,7 +332,6 @@ if (pageNavigation[item]) {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
-      <CustomAlertHost />
 
       {!selectedProduct && (
         <View style={{ paddingTop: insets.top }}>
@@ -539,116 +534,37 @@ if (pageNavigation[item]) {
       <View style={styles.productGrid}>
         {homeProducts.map((product) => {
           const productImage = getImageUrl(product.image_path);
-          const cartProduct: Product = {
-            id: Number(product.id),
-            name: product.name,
-            price: Number(product.price || 0),
-            image: productImage
-              ? { uri: productImage }
-              : require('../assets/images/apples-p.jpg'),
-          };
 
           return (
-            <View
+            <TouchableOpacity
               key={String(product.id)}
               style={styles.homeProductCard}
+              activeOpacity={0.85}
+              onPress={() => setSelectedProduct(product)}
             >
-              {/* Product image */}
-              <TouchableOpacity
-                style={styles.homeProductImageWrap}
-                activeOpacity={0.9}
-                onPress={() => setSelectedProduct(product)}
-              >
+              <View style={styles.homeProductImageWrap}>
                 {productImage ? (
-                  <Image
-                    source={{ uri: productImage }}
-                    style={styles.homeProductImage}
-                    resizeMode="contain"
-                  />
+                 <Image
+  source={
+    product.image_path
+      ? { uri: getImageUrl(product.image_path) ?? undefined }
+      : undefined
+  }
+  style={styles.homeProductImage}
+  resizeMode="contain"
+/>
                 ) : (
                   <Text style={styles.productPlaceholder}>🛒</Text>
                 )}
-              </TouchableOpacity>
-
-              {/* Wishlist heart */}
-              <TouchableOpacity
-                style={styles.homeHeartButton}
-                onPress={() => toggleWishlist(cartProduct)}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  isWishlisted(cartProduct.id)
-                    ? `Remove ${product.name} from wishlist`
-                    : `Add ${product.name} to wishlist`
-                }
-              >
-                <MaterialIcons
-                  name={isWishlisted(cartProduct.id) ? 'favorite' : 'favorite-border'}
-                  size={19}
-                  color={isWishlisted(cartProduct.id) ? '#E53935' : '#777777'}
-                />
-              </TouchableOpacity>
-
-              <Text style={styles.homeProductName} numberOfLines={1}>
+              </View>
+              <Text style={styles.homeProductName} numberOfLines={2}>
                 {product.name}
               </Text>
-
-              <View style={styles.homeProductBottomRow}>
-                <Text style={styles.homeProductPrice} numberOfLines={1}>
-                  ₹{Number(product.price || 0).toFixed(2)}
-                  {product.pricing_type ? ` / ${product.pricing_type}` : ''}
-                </Text>
-
-                {/* Add button changes to quantity stepper when product is in cart */}
-                {(() => {
-                  const matchingCartItems = cartItems.filter(item => item.id === cartProduct.id);
-                  const itemQuantity = matchingCartItems.reduce((sum, item) => sum + item.quantity, 0);
-                  const quantityItem = matchingCartItems[0];
-
-                  if (itemQuantity > 0 && quantityItem) {
-                    return (
-                      <View style={styles.homeQuantityStepper}>
-                        <TouchableOpacity
-                          style={styles.homeStepperButton}
-                          onPress={() => decreaseQuantity(cartProduct.id, quantityItem.size)}
-                          activeOpacity={0.7}
-                          accessibilityLabel={`Decrease ${product.name} quantity`}
-                        >
-                          <MaterialIcons name="remove" size={17} color="#16845C" />
-                        </TouchableOpacity>
-                        <Text style={styles.homeStepperCount}>{itemQuantity}</Text>
-                        <TouchableOpacity
-                          style={[styles.homeStepperButton, styles.homeStepperPlus]}
-                          onPress={() => addToCart(cartProduct, quantityItem.size)}
-                          activeOpacity={0.7}
-                          accessibilityLabel={`Increase ${product.name} quantity`}
-                        >
-                          <MaterialIcons name="add" size={17} color="#FFFFFF" />
-                        </TouchableOpacity>
-                      </View>
-                    );
-                  }
-
-                  return (
-                    <TouchableOpacity
-                      style={styles.homeAddButton}
-                      onPress={() => {
-                        addToCart(cartProduct);
-                        Alert.alert(
-                          'Added to Cart',
-                          `${product.name} added successfully!`,
-                        );
-                      }}
-                      activeOpacity={0.8}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add ${product.name} to cart`}
-                    >
-                      <MaterialIcons name="add" size={21} color="#FFFFFF" />
-                    </TouchableOpacity>
-                  );
-                })()}
-              </View>
-            </View>
+              <Text style={styles.homeProductPrice}>
+                ₹{Number(product.price || 0).toFixed(2)}
+                {product.pricing_type ? ` / ${product.pricing_type}` : ''}
+              </Text>
+            </TouchableOpacity>
           );
         })}
       </View>
@@ -677,41 +593,33 @@ if (pageNavigation[item]) {
       <View style={styles.accountMenu}>
       <Text style={styles.accountTitle}>My Account</Text>
 
-      {user ? (
-  <TouchableOpacity
-    style={styles.accountItem}
-    onPress={async () => {
-      setAccountMenuOpen(false);
-      await logout();
-    }}
-  >
-    <Text style={[styles.accountItemText, { color: '#D32F2F' }]}>
-      Logout
-    </Text>
-  </TouchableOpacity>
-) : (
-  <>
-    <TouchableOpacity
-      style={styles.accountItem}
-      onPress={() => {
-        setAccountMenuOpen(false);
-        setShowLogin(true);
-      }}
-    >
-      <Text style={styles.accountItemText}>Login</Text>
-    </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.accountItem}
+        onPress={() => {
+          setShowCheckout(false);
+          setShowCart(false);
+          setShowWishlist(false);
+          setAccountMenuOpen(false);
+          setShowRegistration(false);
+          setShowLogin(true);
+        }}
+      >
+        <Text style={styles.accountItemText}>Login</Text>
+      </TouchableOpacity>
 
-    <TouchableOpacity
-      style={styles.accountItem}
-      onPress={() => {
-        setAccountMenuOpen(false);
-        setShowRegistration(true);
-      }}
-    >
-      <Text style={styles.accountItemText}>Register Account</Text>
-    </TouchableOpacity>
-  </>
-)}
+      <TouchableOpacity
+        style={styles.accountItem}
+        onPress={() => {
+          setShowCheckout(false);
+          setShowCart(false);
+          setShowWishlist(false);
+          setAccountMenuOpen(false);
+          setShowLogin(false);
+          setShowRegistration(true);
+        }}
+      >
+        <Text style={styles.accountItemText}>Register Account</Text>
+      </TouchableOpacity>
 
       <TouchableOpacity
         style={styles.accountItem}
@@ -1087,85 +995,20 @@ const styles = StyleSheet.create({
     width: '48%',
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
-    padding: 9,
-    paddingBottom: 10,
+    padding: 10,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: '#EEF1EE',
-    position: 'relative',
-    elevation: 2,
   },
 
   homeProductImageWrap: {
     width: '100%',
-    height: 115,
-    backgroundColor: '#F8FAF8',
+    height: 125,
+    backgroundColor: '#FAFBFA',
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-  },
-
-  homeHeartButton: {
-    position: 'absolute',
-    top: 13,
-    right: 13,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 2,
-    zIndex: 2,
-  },
-
-  homeProductBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 5,
-    minHeight: 32,
-  },
-
-  homeAddButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: '#238B45',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  homeQuantityStepper: {
-    height: 32,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#16845C',
-    borderRadius: 8,
-    overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
-  },
-
-  homeStepperButton: {
-    width: 30,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-  },
-
-  homeStepperPlus: {
-    backgroundColor: '#238B45',
-  },
-
-  homeStepperCount: {
-    minWidth: 25,
-    textAlign: 'center',
-    color: '#16845C',
-    fontSize: 13,
-    fontWeight: '700',
   },
 
   homeProductImage: {
@@ -1185,9 +1028,7 @@ const styles = StyleSheet.create({
   },
 
   homeProductPrice: {
-    flex: 1,
-    marginTop: 0,
-    marginRight: 8,
+    marginTop: 5,
     fontSize: 13,
     fontWeight: '700',
     color: '#16845C',
