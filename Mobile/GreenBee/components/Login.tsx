@@ -1,7 +1,7 @@
+import { CustomAlertHost, Alert } from './CustomAlert';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useState } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useAuth } from '../context/AuthContext';
 
 interface LoginProps {
   onBack: () => void;
@@ -25,6 +26,7 @@ const Login: React.FC<LoginProps> = ({
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
 
   const validateForm = async () => {
     setEmailError('');
@@ -49,52 +51,24 @@ const Login: React.FC<LoginProps> = ({
 
     setLoading(true);
 
-    try {
-      const response = await fetch(
-        'https://online-order-system-1.onrender.com/api/login',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            email: cleanEmail,
-            password: password,
-          }),
-        }
-      );
+try {
+  await login(cleanEmail, password);
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        Alert.alert(
-          'Login Failed',
-          data.message || 'Invalid email or password.'
-        );
-        return;
-      }
-
-      if (!data.token) {
-  Alert.alert('Login Error', 'Authentication token not received.');
-  return;
+  Alert.alert(
+    'Welcome!',
+    'Login successful!',
+    [{ text: 'Continue', onPress: onBack }]
+  );
+} catch (error) {
+  Alert.alert(
+    'Login Failed',
+    error instanceof Error
+      ? error.message
+      : 'Invalid email or password.'
+  );
+} finally {
+  setLoading(false);
 }
-
-await AsyncStorage.setItem('userToken', data.token);
-
-Alert.alert(
-  'Welcome!',
-  'Login successful!',
-  [{ text: 'Continue', onPress: onBack }]
-);
-
-    } catch (error) {
-      Alert.alert(
-        'Connection Error',
-        'Unable to connect to server. Please try again.'
-      );
-    } finally {
-      setLoading(false);
-    }
   };
 
   return (
@@ -103,6 +77,7 @@ Alert.alert(
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
+      <CustomAlertHost />
       <TouchableOpacity
         style={styles.backButton}
         onPress={onBack}

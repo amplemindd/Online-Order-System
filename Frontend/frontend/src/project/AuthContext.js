@@ -8,7 +8,7 @@ import React, {
 const AuthContext = createContext(null);
 
 const API_URL =
-  process.env.REACT_APP_API_URL || "http://localhost:5000";
+  process.env.REACT_APP_API_URL || "https://online-order-system-1.onrender.com";
   console.log("PRODUCTION API URL:", API_URL);
 
 

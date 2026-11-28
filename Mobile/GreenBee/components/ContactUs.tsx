@@ -1,3 +1,4 @@
+import { Alert } from './CustomAlert';
 import React, { useState } from 'react';
 import {
   View,
@@ -6,7 +7,6 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Alert,
 } from 'react-native';
 
 const ContactUs: React.FC = () => {
