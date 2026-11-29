@@ -1725,6 +1725,86 @@ app.patch("/api/admin/riders/:id/status", authenticateToken, authorizeRoles("adm
   }
 });
 
+// Rider app: update own online/offline availability.
+app.patch("/api/rider/status", authenticateToken, authorizeRoles("rider"), async (req, res) => {
+  const status = String(req.body.status || "").toLowerCase();
+
+  if (!["available", "offline"].includes(status)) {
+    return res.status(400).json({
+      success: false,
+      message: "Status must be available or offline.",
+    });
+  }
+
+  const connection = await db.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    const [riders] = await connection.execute(
+      `SELECT status
+       FROM rider_profiles
+       WHERE user_id = ?
+       FOR UPDATE`,
+      [req.user.id]
+    );
+
+    if (!riders.length) {
+      await connection.rollback();
+      return res.status(404).json({
+        success: false,
+        message: "Rider profile not found.",
+      });
+    }
+
+        if (riders[0].status === "on_delivery") {
+      const [activeOrders] = await connection.execute(
+        `SELECT id
+         FROM rider_orders
+         WHERE rider_id = ?
+           AND status IN ('accepted', 'picked_up')
+         LIMIT 1
+         FOR UPDATE`,
+        [req.user.id]
+      );
+
+      if (activeOrders.length > 0) {
+        await connection.rollback();
+        return res.status(409).json({
+          success: false,
+          message: "You cannot change availability during an active delivery.",
+        });
+      }
+    }
+
+
+    await connection.execute(
+      `UPDATE rider_profiles
+       SET status = ?
+       WHERE user_id = ?`,
+      [status, req.user.id]
+    );
+
+    await connection.commit();
+
+    return res.json({
+      success: true,
+      message: "Availability updated successfully.",
+      status,
+    });
+  } catch (error) {
+    await connection.rollback();
+    console.error("Rider availability update error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update availability.",
+    });
+  } finally {
+    connection.release();
+  }
+});
+
 // Admin: rider details and action history.
 app.get("/api/admin/riders/:id", authenticateToken, authorizeRoles("admin"), async (req, res) => {
   try {
@@ -1783,6 +1863,27 @@ app.post("/api/rider/activity", authenticateToken, authorizeRoles("rider"), asyn
 app.get("/api/rider/dashboard", authenticateToken, authorizeRoles("rider"), async (req, res) => {
   try {
     const earningPerDelivery = 30;
+  
+
+        const [activeOrders] = await db.execute(
+      `SELECT id
+       FROM rider_orders
+       WHERE rider_id = ?
+         AND status IN ('accepted', 'picked_up')
+       LIMIT 1`,
+      [req.user.id]
+    );
+
+    if (activeOrders.length === 0) {
+      await db.execute(
+        `UPDATE rider_profiles
+         SET status = 'available'
+         WHERE user_id = ?
+           AND status = 'on_delivery'`,
+        [req.user.id]
+      );
+    }    
+
 
     const [summaryRows] = await db.execute(
       `SELECT

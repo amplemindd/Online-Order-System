@@ -390,7 +390,11 @@ router.get("/orders/my-orders/:id", authenticateToken, async (req, res) => {
       success: true,
       order: orders[0],
       items,
-      pricing: pricingSnapshot ? JSON.parse(pricingSnapshot.breakdown) : null
+      pricing: pricingSnapshot
+  ? (typeof pricingSnapshot.breakdown === "string"
+      ? JSON.parse(pricingSnapshot.breakdown)
+      : pricingSnapshot.breakdown)
+  : null
     });
   } catch (error) {
     console.error("Customer order detail error:", error);
@@ -623,6 +627,22 @@ router.post(
         });
       }
 
+            const [riderProfiles] = await connection.execute(
+        `SELECT status
+         FROM rider_profiles
+         WHERE user_id = ?
+         FOR UPDATE`,
+        [req.user.id]
+      );
+
+      if (!riderProfiles.length || riderProfiles[0].status !== "available") {
+        await connection.rollback();
+        return res.status(409).json({
+          success: false,
+          message: "You must be online and available to accept an order.",
+        });
+      }
+
       if (assignments.length) {
         await connection.execute(
           `UPDATE rider_orders
@@ -647,6 +667,13 @@ router.post(
          (rider_id, order_id, event_type, description)
          VALUES (?, ?, 'accepted', ?)`,
         [req.user.id, orderId, `Accepted order #${orderId}`]
+      );
+
+           await connection.execute(
+        `UPDATE rider_profiles
+         SET status = 'on_delivery'
+         WHERE user_id = ?`,
+        [req.user.id]
       );
 
       await connection.commit();
@@ -890,6 +917,14 @@ router.put(
         [orderId, riderId]
       );
 
+            await connection.execute(
+        `UPDATE rider_profiles
+         SET status = 'available'
+         WHERE user_id = ?`,
+        [riderId]
+      );
+      
+
       await connection.execute(
         `INSERT INTO rider_activities
          (rider_id, order_id, event_type, description)
@@ -1025,6 +1060,96 @@ router.get(
       return res.status(500).json({
         success: false,
         message: "Unable to fetch available orders.",
+      });
+    }
+  }
+);
+
+// RIDER: FETCH ACTIVE ORDERS
+router.get(
+  "/rider/active-orders",
+  authenticateToken,
+  authorizeRoles("rider"),
+  async (req, res) => {
+    try {
+      const [orders] = await db.query(
+        `SELECT
+          o.id,
+          o.customer_name,
+          o.customer_email,
+          o.customer_phone,
+          o.total_amount,
+          o.payment_method,
+          o.payment_status,
+          o.status,
+          o.address,
+          o.apartment,
+          o.city,
+          o.state,
+          o.postal_code,
+          o.country,
+          o.created_at,
+          ro.id AS assignment_id,
+          ro.status AS rider_status
+        FROM rider_orders ro
+        INNER JOIN orders o ON o.id = ro.order_id
+        WHERE ro.rider_id = ?
+          AND ro.status IN ('accepted', 'picked_up')
+        ORDER BY ro.assigned_at DESC`,
+        [req.user.id]
+      );
+
+      if (!orders.length) {
+        return res.json({ success: true, orders: [] });
+      }
+
+      const orderIds = orders.map(order => order.id);
+      const placeholders = orderIds.map(() => "?").join(",");
+
+      const [items] = await db.query(
+        `SELECT
+          oi.order_id,
+          oi.product_id,
+          COALESCE(oi.product_name, p.name) AS product_name,
+          oi.quantity,
+          oi.price,
+          oi.subtotal,
+          oi.product_size,
+          oi.product_color,
+          COALESCE(oi.image_path, p.image_path) AS image_path
+        FROM order_items oi
+        LEFT JOIN products p ON p.id = oi.product_id
+        WHERE oi.order_id IN (${placeholders})`,
+        orderIds
+      );
+
+      const itemsByOrder = new Map();
+
+      for (const item of items) {
+        const key = String(item.order_id);
+
+        if (!itemsByOrder.has(key)) {
+          itemsByOrder.set(key, []);
+        }
+
+        itemsByOrder.get(key).push(item);
+      }
+
+      const ordersWithItems = orders.map(order => ({
+        ...order,
+        items: itemsByOrder.get(String(order.id)) || [],
+      }));
+
+      return res.json({
+        success: true,
+        orders: ordersWithItems,
+      });
+    } catch (error) {
+      console.error("Rider active orders fetch error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to fetch active orders.",
       });
     }
   }
