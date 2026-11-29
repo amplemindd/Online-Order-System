@@ -38,11 +38,14 @@ try {
   );
 }
 
-
   if (!response.ok) {
-    throw new Error(data.message || 'Something went wrong.');
-  }
-
+  const error: any = new Error(
+    data.message || 'Something went wrong.',
+  );
+  error.status = response.status;
+  throw error;
+}
+ 
   return data;
 };
 

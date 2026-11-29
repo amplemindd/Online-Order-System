@@ -54,6 +54,8 @@
 // export default App;
 
 import React, { useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { apiRequest } from './src/services/api';
 import { StatusBar } from 'react-native';
 import { NavigationContainer, useNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -67,6 +69,7 @@ import EarningsScreen from './src/screens/EarningsScreen';
 import ProfileScreen from './src/screens/Profile';
 import SettingsScreen from './src/screens/SettingScreen';
 import SupportScreen from './src/screens/SupportScreen';
+import ActiveOrdersScreen from './src/screens/ActiveOrdersScreen';
 
 export type RootStackParamList = {
   Splash: undefined;
@@ -77,6 +80,7 @@ export type RootStackParamList = {
   Settings: undefined;
   Support: undefined;
   Earnings: undefined;
+  ActiveOrders: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -85,17 +89,56 @@ function SplashNavigation() {
   const navigation = useNavigation<any>();
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      navigation.replace('Login');
-    }, 2500);
+    const checkSession = async () => {
+  try {
+    const token = await AsyncStorage.getItem('riderToken');
+    const user = await AsyncStorage.getItem('riderUser');
 
-    return () => clearTimeout(timer);
+    await new Promise<void>(resolve => setTimeout(resolve, 2500));
+
+    if (!token || !user) {
+      await AsyncStorage.multiRemove(['riderToken', 'riderUser']);
+      navigation.replace('Login');
+      return;
+    }
+
+    try {
+      await apiRequest('/rider/dashboard', {}, token);
+      navigation.replace('Dashboard');
+    } catch (error: any) {
+      console.error('Session validation error:', error);
+
+      if (error.status === 401 || error.status === 403) {
+        await AsyncStorage.multiRemove(['riderToken', 'riderUser']);
+        navigation.replace('Login');
+      } else {
+        // Preserve the session if the server or network is temporarily unavailable.
+        navigation.replace('Dashboard');
+      }
+    }
+  } catch (error) {
+    console.error('Session check error:', error);
+    navigation.replace('Login');
+  }
+};
+    checkSession();
   }, [navigation]);
 
   return <RiderSplashScreen />;
 }
 
+
 function App() {
+
+const handleLogout = async () => {
+  try {
+    await AsyncStorage.multiRemove(['riderToken', 'riderUser']);
+  } catch (error) {
+    console.error('Logout error:', error);
+  }
+};
+
+
   return (
     <SafeAreaProvider>
       <NavigationContainer>
@@ -116,27 +159,36 @@ function App() {
                 onGoBack={() => navigation.goBack()}
                 onOpenEarnings={() => navigation.navigate('Earnings')}
                 onOpenSupport={() => navigation.navigate('Support')}
-                onLogout={() =>
+                onOpenActiveOrders={() => navigation.navigate('ActiveOrders')}
+                onLogout={async () => {
+                  await handleLogout();
                   navigation.reset({
-                    index: 0,
-                    routes: [{ name: 'Login' }],
-                  })
-                }
+                  index: 0,
+                  routes: [{ name: 'Login' }],
+                });
+              }}
               />
             )}
           />
+          <Stack.Screen
+             name="ActiveOrders"
+             children={({navigation}) => (
+               <ActiveOrdersScreen onBack={() => navigation.goBack()} />
+              )}
+           />
           <Stack.Screen
             name="Settings"
             children={({ navigation }) => (
               <SettingsScreen
                 onGoBack={() => navigation.goBack()}
                 onOpenSupport={() => navigation.navigate('Support')}
-                onLogout={() =>
-                  navigation.reset({
-                    index: 0,
-                    routes: [{ name: 'Login' }],
-                  })
-                }
+                onLogout={async () => {
+                 await handleLogout();
+                 navigation.reset({
+                 index: 0,
+                 routes: [{ name: 'Login' }],
+                 });
+               }}
               />
             )}
           />

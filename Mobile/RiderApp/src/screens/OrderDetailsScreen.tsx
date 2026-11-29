@@ -226,13 +226,15 @@ const OrderDetailsScreen: React.FC<OrderDetailsScreenProps> = ({
 
       {/* Bottom Button */}
       <View style={styles.bottomContainer}>
-        <TouchableOpacity
-          style={styles.navigateButton}
-          onPress={onNavigate}>
-          <Text style={styles.navigateButtonText}>
-            Navigate to Pickup →
-          </Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+             style={styles.navigateButton}
+             onPress={onNavigate}>
+             <Text style={styles.navigateButtonText}>
+             {order.rider_status === 'picked_up'
+               ? 'Navigate to Customer →'
+               : 'Navigate to Pickup →'}
+             </Text>
+         </TouchableOpacity>
       </View>
 
     </SafeAreaView>
