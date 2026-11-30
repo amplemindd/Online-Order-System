@@ -31,8 +31,7 @@ interface CheckoutProps {
   onBackToCart: () => void;
   onContinueShopping: () => void;
 }
-
-const API_URL = 'http://localhost:5000/api';
+const API_URL = 'https://online-order-system-1.onrender.com/api';
 
 const Checkout: React.FC<CheckoutProps> = ({
   onBackToCart,
@@ -61,15 +60,52 @@ const Checkout: React.FC<CheckoutProps> = ({
   const [addressPickerOpen, setAddressPickerOpen] = useState(false);
   const [showAddressForm, setShowAddressForm] = useState(false);
 
-  // Checkout states
-  const [shipping, setShipping] = useState<'standard' | 'express'>('standard');
+  // Checkout and backend pricing states
   const [loading, setLoading] = useState(false);
+  const [pricing, setPricing] = useState<any>(null);
+  const [pricingLoading, setPricingLoading] = useState(false);
+  const [pricingError, setPricingError] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState('');
 
-  const formatPrice = (price: number) => `₹${price.toFixed(2)}`;
+  const formatPrice = (price: number) => `₹${Number(price || 0).toFixed(2)}`;
+  const finalTotal = Number(pricing?.grandTotal || 0);
 
-  const gst = cartTotal * 0.05;
-  const shippingCost = shipping === 'express' ? 100 : 0;
-  const finalTotal = cartTotal + gst + shippingCost;
+  const calculateCheckoutPricing = async (couponCode = appliedCoupon) => {
+    if (!cartItems.length) { setPricing(null); setPricingLoading(false); return; }
+    try {
+      setPricingLoading(true);
+      setPricingError('');
+      const token = await getToken();
+      if (!token) throw new Error('Please login to calculate pricing.');
+      const response = await fetch(`${API_URL}/pricing/calculate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          items: cartItems.map(item => ({ id: Number(item.id), quantity: Number(item.quantity) })),
+          ...(couponCode.trim() ? { couponCode: couponCode.trim().toUpperCase() } : {}),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success || !data.pricing) {
+        throw new Error(data.message || 'Unable to calculate pricing.');
+      }
+      setPricing(data.pricing);
+    } catch (error: any) {
+      setPricing(null);
+      setPricingError(error?.message || 'Unable to calculate pricing.');
+    } finally {
+      setPricingLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    calculateCheckoutPricing(appliedCoupon);
+  }, [cartItems]);
 
   const getToken = async () => {
      return await AsyncStorage.getItem('greenbee_auth_token');
@@ -356,6 +392,11 @@ const Checkout: React.FC<CheckoutProps> = ({
       return;
     }
 
+    if (pricingLoading || !pricing || pricingError) {
+      Alert.alert('Pricing unavailable', pricingError || 'Please wait while your bill is calculated.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -390,6 +431,7 @@ const Checkout: React.FC<CheckoutProps> = ({
             quantity: item.quantity,
             size: item.size || null,
           })),
+          ...(appliedCoupon ? { couponCode: appliedCoupon } : {}),
         }),
       });
 
@@ -730,35 +772,16 @@ const Checkout: React.FC<CheckoutProps> = ({
           )}
         </View>
 
-        {/* Shipping Method */}
+        {/* Delivery information */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Delivery options</Text>
-          <TouchableOpacity
-            style={[
-              styles.shippingOption,
-              shipping === 'standard' && styles.selectedOption,
-            ]}
-            onPress={() => setShipping('standard')}
-          >
+          <Text style={styles.sectionTitle}>Delivery option</Text>
+          <View style={styles.shippingOption}>
             <View style={styles.shippingText}>
               <Text style={styles.optionTitle}>Standard delivery</Text>
-              <Text style={styles.optionSubtitle}>Regular delivery</Text>
+              <Text style={styles.optionSubtitle}>Delivery charges are calculated by the server</Text>
             </View>
-            <Text style={styles.optionPrice}>FREE</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.shippingOption,
-              shipping === 'express' && styles.selectedOption,
-            ]}
-            onPress={() => setShipping('express')}
-          >
-            <View style={styles.shippingText}>
-              <Text style={styles.optionTitle}>Express delivery</Text>
-              <Text style={styles.optionSubtitle}>Faster delivery</Text>
-            </View>
-            <Text style={styles.optionPrice}>₹100.00</Text>
-          </TouchableOpacity>
+            <Text style={styles.optionPrice}>As applicable</Text>
+          </View>
         </View>
 
         {/* Order Items */}
@@ -788,26 +811,66 @@ const Checkout: React.FC<CheckoutProps> = ({
         {/* Bill Details */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Bill details</Text>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Items total</Text>
-            <Text style={styles.totalValue}>{formatPrice(cartTotal)}</Text>
+          <Text style={styles.label}>Have a coupon?</Text>
+          <View style={styles.couponRow}>
+            <TextInput
+              style={styles.couponInput}
+              placeholder="Enter coupon code"
+              placeholderTextColor="#9AA0AA"
+              autoCapitalize="characters"
+              value={couponInput}
+              onChangeText={setCouponInput}
+              editable={!pricingLoading && !loading}
+            />
+            <TouchableOpacity
+              style={styles.couponButton}
+              onPress={async () => {
+                const code = couponInput.trim().toUpperCase();
+                if (!code) {
+                  Alert.alert('Coupon required', 'Please enter a coupon code.');
+                  return;
+                }
+                setAppliedCoupon(code);
+                await calculateCheckoutPricing(code);
+              }}
+              disabled={pricingLoading || loading}
+            >
+              <Text style={styles.couponButtonText}>{pricingLoading ? 'WAIT' : 'APPLY'}</Text>
+            </TouchableOpacity>
           </View>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>GST (5%)</Text>
-            <Text style={styles.totalValue}>{formatPrice(gst)}</Text>
-          </View>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Delivery charge</Text>
-            <Text style={shippingCost === 0 ? styles.freeValue : styles.totalValue}>
-              {shippingCost === 0 ? 'FREE' : formatPrice(shippingCost)}
-            </Text>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.grandTotalRow}>
-            <Text style={styles.grandTotalLabel}>Grand total</Text>
-            <Text style={styles.grandTotalValue}>{formatPrice(finalTotal)}</Text>
-          </View>
-          <Text style={styles.taxNote}>Cash on Delivery · GST calculated at 5%</Text>
+          {!!appliedCoupon && (
+            <TouchableOpacity
+              onPress={async () => {
+                setAppliedCoupon('');
+                setCouponInput('');
+                await calculateCheckoutPricing('');
+              }}
+              style={styles.removeCouponButton}
+            >
+              <Text style={styles.removeCouponText}>Remove coupon ({appliedCoupon})</Text>
+            </TouchableOpacity>
+          )}
+          {pricingLoading ? (
+            <Text style={styles.pricingInfo}>Calculating your bill...</Text>
+          ) : pricingError ? (
+            <Text style={styles.pricingError}>{pricingError}</Text>
+          ) : pricing ? (
+            <>
+              <View style={styles.totalRow}><Text style={styles.totalLabel}>Items total</Text><Text style={styles.totalValue}>{formatPrice(pricing.subtotal)}</Text></View>
+              {Number(pricing.productTax) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Product GST</Text><Text style={styles.totalValue}>{formatPrice(pricing.productTax)}</Text></View>}
+              {Number(pricing.productTaxAdded) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>GST added to total</Text><Text style={styles.totalValue}>{formatPrice(pricing.productTaxAdded)}</Text></View>}
+              {Number(pricing.couponDiscount) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Coupon discount</Text><Text style={styles.freeValue}>−{formatPrice(pricing.couponDiscount)}</Text></View>}
+              <View style={styles.totalRow}><Text style={styles.totalLabel}>Delivery charge</Text><Text style={Number(pricing.deliveryFee) === 0 ? styles.freeValue : styles.totalValue}>{Number(pricing.deliveryFee) === 0 ? 'FREE' : formatPrice(pricing.deliveryFee)}</Text></View>
+              {Number(pricing.smallCartFee) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Small cart fee</Text><Text style={styles.totalValue}>{formatPrice(pricing.smallCartFee)}</Text></View>}
+              {Number(pricing.handlingFee) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Handling fee</Text><Text style={styles.totalValue}>{formatPrice(pricing.handlingFee)}</Text></View>}
+              {Number(pricing.platformFee) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Platform fee</Text><Text style={styles.totalValue}>{formatPrice(pricing.platformFee)}</Text></View>}
+              {Number(pricing.serviceFeeTax) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Service fee GST</Text><Text style={styles.totalValue}>{formatPrice(pricing.serviceFeeTax)}</Text></View>}
+              {Number(pricing.roundingAdjustment) !== 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Rounding adjustment</Text><Text style={styles.totalValue}>{formatPrice(pricing.roundingAdjustment)}</Text></View>}
+              <View style={styles.divider} />
+              <View style={styles.grandTotalRow}><Text style={styles.grandTotalLabel}>Grand total</Text><Text style={styles.grandTotalValue}>{formatPrice(pricing.grandTotal)}</Text></View>
+              <Text style={styles.taxNote}>Taxes and charges are calculated using current server pricing settings.</Text>
+            </>
+          ) : <Text style={styles.pricingInfo}>Pricing will appear here.</Text>}
         </View>
 
         <Text style={styles.footerNote}>
@@ -825,10 +888,10 @@ const Checkout: React.FC<CheckoutProps> = ({
           style={[styles.payButton, loading && styles.disabledButton]}
           onPress={handlePayNow}
           activeOpacity={0.8}
-          disabled={loading}
+          disabled={loading || pricingLoading || !pricing || !!pricingError}
         >
           <Text style={styles.payButtonText}>
-            {loading ? 'PLACING ORDER...' : `PLACE ORDER · ${formatPrice(finalTotal)}`}
+            {loading ? 'PLACING ORDER...' : pricingLoading ? 'CALCULATING...' : `PLACE ORDER · ${formatPrice(finalTotal)}`}
           </Text>
         </TouchableOpacity>
       </View>
@@ -837,6 +900,14 @@ const Checkout: React.FC<CheckoutProps> = ({
 };
 
 const styles = StyleSheet.create({
+  couponRow: {flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8},
+  couponInput: {flex: 1, borderWidth: 1, borderColor: '#DDE4DA', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: '#303238', backgroundColor: '#FAFBFD'},
+  couponButton: {backgroundColor: '#36864B', paddingHorizontal: 16, paddingVertical: 13, borderRadius: 10},
+  couponButtonText: {color: '#FFFFFF', fontWeight: '800', fontSize: 12},
+  removeCouponButton: {alignSelf: 'flex-start', paddingVertical: 5, marginBottom: 8},
+  removeCouponText: {color: '#B42318', fontSize: 12, fontWeight: '700'},
+  pricingInfo: {color: '#7B8290', fontSize: 12, marginVertical: 12},
+  pricingError: {color: '#B42318', fontSize: 12, marginVertical: 12},
   screen: {
     flex: 1,
     backgroundColor: '#F3F4F9',
