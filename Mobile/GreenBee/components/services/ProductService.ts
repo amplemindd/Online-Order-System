@@ -1,6 +1,11 @@
+
 import { Product } from '../../context/CartContext';
 
-const API_BASE_URL = 'http://localhost:5000';
+const API_BASE_URL =
+  'https://online-order-system-1.onrender.com/api';
+
+const IMAGE_BASE_URL =
+  'https://online-order-system-1.onrender.com';
 
 interface BackendProduct {
   id: number;
@@ -11,6 +16,9 @@ interface BackendProduct {
   description: string | null;
   stock: number;
   pricing_type: string;
+  image_url?: string | null;
+image_2?: string | null;
+image_3?: string | null;
 }
 
 interface ProductsResponse {
@@ -21,10 +29,12 @@ interface ProductsResponse {
 
 export const fetchProducts = async (): Promise<Product[]> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/products`);
+    const response = await fetch(`${API_BASE_URL}/products`);
 
     if (!response.ok) {
-      throw new Error(`Server error: ${response.status}`);
+      throw new Error(
+        `Server error: ${response.status}`
+      );
     }
 
     const data: ProductsResponse = await response.json();
@@ -34,24 +44,28 @@ export const fetchProducts = async (): Promise<Product[]> => {
     }
 
     return data.products.map(item => {
-      const imagePath = item.image_path
-        ? item.image_path.replace(/^\/+/, '')
+      const imagePath = item.image_path?.trim() || '';
+
+      const imageUrl = imagePath
+        ? /^https?:\/\//i.test(imagePath)
+          ? imagePath
+          : `${IMAGE_BASE_URL}/${imagePath.replace(/^\/+/, '')}`
         : '';
 
-             return {
-  id: item.id,
+      return {
+  ...item,
+  id: Number(item.id),
   name: item.name,
   price: Number(item.price),
-  image: imagePath
-    ? { uri: `${API_BASE_URL}/${imagePath}` }
+  image: imageUrl
+    ? { uri: imageUrl }
     : require('../../assets/images/apples-p.jpg'),
   categoryId: item.category_id,
   description: item.description,
-  stock: item.stock,
+  stock: Number(item.stock),
   pricingType: item.pricing_type,
 };
-
-          });
+    });
   } catch (error) {
     console.error('Product fetching failed:', error);
     throw error;

@@ -1,3 +1,4 @@
+import { Alert } from './CustomAlert';
 
 import React, { useState } from 'react';
 
@@ -10,7 +11,6 @@ import {
   ScrollView,
   StyleSheet,
   StatusBar,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 
@@ -100,7 +100,7 @@ interface RegistrationProps {
 
 try {
   const response = await fetch(
-    'http://localhost:5000/api/register',
+    'https://online-order-system-1.onrender.com/api/register',
     {
       method: 'POST',
       headers: {

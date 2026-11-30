@@ -1,3 +1,4 @@
+
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useState } from 'react';
 import {
@@ -51,7 +52,7 @@ const Login: React.FC<LoginProps> = ({
 
     try {
       const response = await fetch(
-        'http://localhost:5000/api/login',
+        'https://online-order-system-1.onrender.com/api/login',
         {
           method: 'POST',
           headers: {
@@ -87,16 +88,12 @@ Alert.alert(
   [{ text: 'Continue', onPress: onBack }]
 );
 
-   } catch (error) {
-  console.error('LOGIN ERROR:', error);
-
-  Alert.alert(
-    'Login Error',
-    String(error)
-  );
-}
-
-    finally {
+    } catch (error) {
+      Alert.alert(
+        'Connection Error',
+        'Unable to connect to server. Please try again.'
+      );
+    } finally {
       setLoading(false);
     }
   };

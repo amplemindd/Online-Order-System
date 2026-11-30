@@ -17,6 +17,7 @@ import {
   StatusBar,
   TouchableOpacity,
   Switch,
+  Alert,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -28,15 +29,17 @@ const DashboardScreen = () => {
   const [isLoadingOrders, setIsLoadingOrders] = useState(true);
   const [orderError, setOrderError] = useState('');
   const [isOnline, setIsOnline] = useState(true);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [isOnDelivery, setIsOnDelivery] = useState(false);
   const [showNewOrder, setShowNewOrder] = useState(false);
   const [showOrderDetails, setShowOrderDetails] = useState(false);
   const [showNavigation, setShowNavigation] = useState(false);
   const [showDeliveryConfirmation, setShowDeliveryConfirmation] =
     useState(false);
   const [showEarnings, setShowEarnings] = useState(false);
-const [riderName, setRiderName] = useState('Rider');
-const [totalOrders, setTotalOrders] = useState(0);
-const [totalEarnings, setTotalEarnings] = useState(0);
+  const [riderName, setRiderName] = useState('Rider');
+  const [totalOrders, setTotalOrders] = useState(0);
+  const [totalEarnings, setTotalEarnings] = useState(0);
 
 const fetchAvailableOrders = async () => {
   try {
@@ -95,6 +98,12 @@ const fetchDashboardDetails = async () => {
 
     setTotalOrders(Number(response.summary?.totalOrders || 0));
     setTotalEarnings(Number(response.summary?.totalEarnings || 0));
+
+const status = response.summary?.status;
+setIsOnline(status === 'available' || status === 'on_delivery');
+setIsOnDelivery(status === 'on_delivery');
+
+
   } catch (error: any) {
     console.warn(
       'Unable to fetch rider dashboard details:',
@@ -103,12 +112,63 @@ const fetchDashboardDetails = async () => {
   }
 };
 
+const handleToggleOnline = async (value: boolean) => {
+  try {
+    setIsUpdatingStatus(true);
+
+    const token = await AsyncStorage.getItem('riderToken');
+
+    if (!token) {
+      throw new Error('Please log in again.');
+    }
+
+    const response = await apiRequest(
+      '/rider/status',
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: value ? 'available' : 'offline',
+        }),
+      },
+      token,
+    );
+
+    if (!response.success) {
+      throw new Error(
+        response.message || 'Unable to update availability.',
+      );
+    }
+
+    setIsOnline(value);
+    setIsOnDelivery(false);
+
+    await fetchAvailableOrders();
+
+    Alert.alert(
+      'Availability updated',
+      value ? 'You are now online.' : 'You are now offline.',
+    );
+  } catch (error: any) {
+    Alert.alert(
+      'Update failed',
+      error.message || 'Unable to update availability.',
+    );
+
+    await fetchDashboardDetails();
+  } finally {
+    setIsUpdatingStatus(false);
+  }
+};
+
 useEffect(() => {
-  fetchAvailableOrders();
-  fetchDashboardDetails();
-}, []);
+  const unsubscribe = navigation.addListener('focus', () => {
+    fetchAvailableOrders();
+    fetchDashboardDetails();
+  });
 
-
+  return unsubscribe;
+}, [navigation]);
+   
 
   if (showNewOrder && selectedOrder) {
   return (
@@ -135,8 +195,8 @@ useEffect(() => {
     />
   );
 }
-
-
+  
+  
   if (showNavigation) {
     return (
       <NavigationScreen
@@ -162,10 +222,11 @@ useEffect(() => {
           setShowNavigation(true);
         }}
         onConfirm={() => {
-          setShowDeliveryConfirmation(false);
-          setSelectedOrder(null);
-          fetchAvailableOrders();
-        }}
+         setShowDeliveryConfirmation(false);
+         setSelectedOrder(null);
+         fetchAvailableOrders();
+         fetchDashboardDetails();
+      }}
       />
     );
   }
@@ -252,10 +313,11 @@ useEffect(() => {
           </View>
 
           <Switch
-            value={isOnline}
-            onValueChange={setIsOnline}
-            trackColor={{ false: '#999999', true: '#A5E6B5' }}
-            thumbColor="#FFFFFF"
+             value={isOnline}
+             onValueChange={handleToggleOnline}
+             disabled={isUpdatingStatus || isOnDelivery}
+             trackColor={{ false: '#999999', true: '#A5E6B5' }}
+             thumbColor="#FFFFFF"
           />
         </View>
 

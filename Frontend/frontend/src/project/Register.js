@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import "../projectCss/Register.css";
 
 const API_URL =
-    process.env.REACT_APP_API_URL || "http://localhost:5000";
+    process.env.REACT_APP_API_URL || "https://online-order-system-1.onrender.com";
 
 const Register = () => {
     const [form, setForm] = useState({

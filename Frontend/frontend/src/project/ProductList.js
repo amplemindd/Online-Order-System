@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import "../projectCss/ProductList.css";
 
 const API_URL =
-    process.env.REACT_APP_API_URL || "http://localhost:5000";
+    process.env.REACT_APP_API_URL || "https://online-order-system-1.onrender.com";
 
 fetch(`${API_URL}/api/products`)
 
@@ -15,6 +15,8 @@ const ProductList = () => {
     const [selectedSize, setSelectedSize] = useState("Small");
     const [selectedColor, setSelectedColor] = useState("Blue");
     const [quantity, setQuantity] = useState(1);
+    const [showProductModal, setShowProductModal] = useState(false);
+const [productToEdit, setProductToEdit] = useState(null);
 
     const sizes = ["Small", "Medium", "Large", "Ultra"];
     const colors = ["Blue", "Red", "Orange", "Green", "Pink"];

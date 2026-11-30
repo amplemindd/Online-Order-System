@@ -1,3 +1,4 @@
+import { Alert } from './CustomAlert';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -11,14 +12,13 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   Dimensions,
-  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@react-native-vector-icons/feather';
 import { Product as CartProduct, useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 
-const API_BASE = 'http://localhost:5000';
+const IMAGE_BASE_URL = 'https://online-order-system-1.onrender.com';
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 type ProductData = {
@@ -61,9 +61,14 @@ const money = (v: number | string | null | undefined) => {
 };
 const imageUri = (path?: string | null) => {
   if (!path) return null;
-  return path.startsWith('http://') || path.startsWith('https://')
-    ? path
-    : `${API_BASE}/${path.replace(/^\/+/, '')}`;
+
+  const cleanPath = path.trim();
+
+  if (/^(https?:\/\/|data:)/i.test(cleanPath)) {
+    return cleanPath;
+  }
+
+  return `${IMAGE_BASE_URL}/${cleanPath.replace(/^\/+/, '')}`;
 };
 
 const ProductDetails: React.FC<Props> = ({ product, onBack, onOpenCart }) => {

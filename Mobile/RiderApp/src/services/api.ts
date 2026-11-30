@@ -1,6 +1,7 @@
 
 const API_BASE_URL = 'https://online-order-system-1.onrender.com/api';
 
+
 export const apiRequest = async (
   endpoint: string,
   options: RequestInit = {},
@@ -8,7 +9,6 @@ export const apiRequest = async (
 ) => {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string>),
   };
 
   if (token) {
@@ -37,7 +37,17 @@ export const apiRequest = async (
       throw new Error(data.message || 'Something went wrong.');
     }
 
-    return data;
+
+  if (!response.ok) {
+  const error: any = new Error(
+    data.message || 'Something went wrong.',
+  );
+  error.status = response.status;
+  throw error;
+}
+ 
+  return data;
+
   } catch (error: any) {
     console.error('API REQUEST ERROR:', error);
 
@@ -49,6 +59,7 @@ export const apiRequest = async (
 
     throw error;
   }
+
 };
 
 export default API_BASE_URL;

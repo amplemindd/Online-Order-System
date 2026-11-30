@@ -12,6 +12,7 @@ import {
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import MaterialIcons from '@react-native-vector-icons/material-icons';
+import {apiRequest} from '../services/api';
 
 interface MenuItem {
   id: string;
@@ -37,31 +38,49 @@ interface ProfileScreenProps {
   onOpenEarnings?: () => void;
   onOpenSupport?: () => void;
   onLogout?: () => void;
+  onOpenActiveOrders?: () => void;
 }
 
 const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onGoBack,
   onOpenEarnings,
   onOpenSupport,
+  onOpenActiveOrders,
   onLogout,
 }) => {
   const [rider, setRider] = useState<RiderUser | null>(null);
+  const [accountStatus, setAccountStatus] = useState('offline');
 
   useEffect(() => {
-    const loadRiderProfile = async () => {
-      try {
-        const storedUser = await AsyncStorage.getItem('riderUser');
+  const loadRiderProfile = async () => {
+    try {
+      const storedUser = await AsyncStorage.getItem('riderUser');
 
-        if (storedUser) {
-          setRider(JSON.parse(storedUser));
-        }
-      } catch (error) {
-        console.log('Unable to load rider profile:', error);
+      if (storedUser) {
+        setRider(JSON.parse(storedUser));
       }
-    };
 
-    loadRiderProfile();
-  }, []);
+      const token = await AsyncStorage.getItem('riderToken');
+
+      if (token) {
+        const response = await apiRequest(
+          '/rider/dashboard',
+          {},
+          token,
+        );
+
+        if (response.success && response.summary?.status) {
+          setAccountStatus(response.summary.status);
+        }
+      }
+    } catch (error) {
+      console.log('Unable to load rider profile:', error);
+    }
+  };
+
+  loadRiderProfile();
+}, []);
+
 
   const fullName = rider
     ? `${rider.first_name || ''} ${rider.last_name || ''}`.trim()
@@ -132,7 +151,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}>
-
+        
         {/* Profile Image */}
         <View style={styles.profileSection}>
           <View style={styles.avatarContainer}>
@@ -189,8 +208,14 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
             <View style={styles.detailTextContainer}>
               <Text style={styles.detailLabel}>Account Status</Text>
               <Text style={styles.detailValue}>
-                {rider?.status || 'Not available'}
-              </Text>
+                 {accountStatus === 'available'
+                 ? 'Online'
+                 : accountStatus === 'on_delivery'
+                 ? 'On Delivery'
+                 : accountStatus === 'offline'
+                 ? 'Offline'
+                 : 'Not available'}
+            </Text>
             </View>
           </View>
         </View>
@@ -205,6 +230,8 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 onPress={() => {
                   if (item.title === 'My Earnings') {
                     onOpenEarnings?.();
+                  } else if (item.title === 'My Orders') {
+                    onOpenActiveOrders?.();
                   } else if (item.title === 'Support') {
                     onOpenSupport?.();
                   } else if (item.title === 'Logout') {

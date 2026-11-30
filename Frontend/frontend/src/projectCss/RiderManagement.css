@@ -1,0 +1,427 @@
+/* Rider Management - aligned with the existing GreenBee admin pages */
+.rider-management {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.rider-prod-header {
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.rider-prod-header h2 {
+  margin: 0;
+  color: #26352b;
+  font-size: 21px;
+  font-weight: 750;
+}
+
+.rider-prod-header p {
+  margin: 5px 0 0;
+  color: #78847b;
+  font-size: 12px;
+}
+
+.rider-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rider-refresh {
+  flex: 0 0 40px;
+}
+
+.rider-refresh:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+/* Reuse the compact green statistic style used by Categories/Products */
+.rider-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.rider-stats .prod-stat {
+  min-width: 150px;
+  padding: 9px 14px;
+  border: 1px solid #dcfce7;
+  border-radius: 11px;
+  background: #f0fdf4;
+}
+
+.rider-stats .prod-stat > span {
+  font-size: 20px;
+}
+
+.rider-stats .prod-stat small {
+  color: #718076;
+  font-size: 10px;
+}
+
+.rider-stats .prod-stat strong {
+  color: #1c3a26;
+  font-size: 15px;
+}
+
+/* Table inherits GreenBee's product-table and recent-table styling */
+.rider-table-wrap {
+  margin-top: 4px;
+}
+
+.rider-table {
+  min-width: 850px;
+}
+
+.rider-table td strong {
+  display: block;
+  color: #293a2f;
+  font-weight: 700;
+}
+
+.rider-muted {
+  display: block;
+  margin-top: 4px;
+  color: #89938c;
+  font-size: 10px;
+  white-space: normal;
+}
+
+.rider-map-link,
+.rider-location-list a {
+  color: #218838;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rider-map-link:hover,
+.rider-location-list a:hover {
+  text-decoration: underline;
+}
+
+.rider-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 14px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: capitalize;
+  white-space: nowrap;
+  background: #f0f1f0;
+  color: #69716b;
+}
+
+.rider-status.available {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.rider-status.on_delivery {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.rider-status.offline {
+  background: #f0f1f0;
+  color: #69716b;
+}
+
+.rider-error {
+  margin: 10px 0 14px;
+}
+
+/* Add Rider form follows the existing admin form palette */
+.rider-form {
+  padding: 16px;
+  margin: 14px 0;
+  border: 1px solid #e5ece5;
+  border-radius: 11px;
+  background: #fbfdfb;
+}
+
+.rider-form-heading {
+  margin-bottom: 13px;
+}
+
+.rider-form-heading h3 {
+  margin: 0;
+  color: #26352b;
+  font-size: 15px;
+}
+
+.rider-form-heading p {
+  margin: 4px 0 0;
+  color: #78847b;
+  font-size: 11px;
+}
+
+.rider-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rider-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #303d34;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.rider-form-grid input,
+.rider-status-control select {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 9px 10px;
+  border: 1px solid #e1e7e1;
+  border-radius: 8px;
+  outline: none;
+  background: #fff;
+  color: #26352b;
+  font: inherit;
+  font-size: 12px;
+}
+
+.rider-form-grid input:focus,
+.rider-status-control select:focus {
+  border-color: #22a653;
+  box-shadow: 0 0 0 3px rgba(34, 166, 83, .1);
+}
+
+.rider-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 15px;
+  padding-top: 13px;
+  border-top: 1px solid #e9eee9;
+}
+
+.rider-cancel-btn {
+  padding: 10px 15px;
+  border: 1px solid #dce5dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #526157;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+/* Rider details modal */
+.rider-detail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 18px;
+  background: rgba(10, 34, 20, .48);
+  backdrop-filter: blur(2px);
+}
+
+.rider-detail-modal {
+  width: min(760px, 100%);
+  max-height: 88vh;
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid #e9eee9;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .2);
+}
+
+.rider-detail-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid #eee;
+}
+
+.rider-detail-title h3 {
+  margin: 0;
+  color: #26352b;
+  font-size: 18px;
+}
+
+.rider-detail-title p {
+  margin: 5px 0 0;
+  color: #78847b;
+  font-size: 11px;
+}
+
+.rider-detail-title button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 7px;
+  background: #f3f5f3;
+  color: #566259;
+  font-size: 21px;
+  cursor: pointer;
+}
+
+.rider-detail-loading {
+  padding: 18px 0;
+  color: #718076;
+  font-size: 12px;
+}
+
+.rider-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  padding: 16px 0;
+}
+
+.rider-profile-grid > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rider-profile-grid small,
+.rider-location-list small,
+.rider-timeline small {
+  color: #788179;
+  font-size: 11px;
+}
+
+.rider-profile-grid strong {
+  color: #344239;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.rider-status-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 310px;
+  margin: 4px 0 20px;
+}
+
+.rider-status-control label {
+  color: #303d34;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.rider-status-control select {
+  flex: 1;
+}
+
+.rider-detail-modal h4 {
+  margin: 19px 0 11px;
+  color: #26352b;
+  font-size: 14px;
+}
+
+.rider-location-list {
+  display: grid;
+  gap: 9px;
+}
+
+.rider-location-list > div {
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid #edf0ed;
+  border-radius: 8px;
+  background: #fbfdfb;
+}
+
+.rider-location-list strong {
+  color: #344239;
+  font-size: 12px;
+}
+
+.rider-timeline {
+  display: grid;
+  gap: 15px;
+  margin-left: 7px;
+  padding-left: 18px;
+  border-left: 2px solid #dcebdd;
+}
+
+.rider-timeline-item {
+  position: relative;
+  display: flex;
+  gap: 10px;
+}
+
+.rider-timeline-item > span {
+  position: absolute;
+  top: 4px;
+  left: -25px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #39a65a;
+  box-shadow: 0 0 0 1px #39a65a;
+}
+
+.rider-timeline-item strong {
+  color: #344239;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.rider-timeline-item p {
+  margin: 4px 0;
+  color: #66736a;
+  font-size: 11px;
+}
+
+.rider-timeline-item small {
+  color: #788179;
+}
+
+@media (max-width: 900px) {
+  .rider-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .rider-prod-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rider-header-actions {
+    justify-content: flex-end;
+  }
+
+  .rider-stats .prod-stat {
+    flex: 1 1 calc(50% - 12px);
+    min-width: 130px;
+  }
+
+  .rider-form-grid,
+  .rider-profile-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rider-status-control {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .rider-status-control select {
+    width: 100%;
+  }
+}

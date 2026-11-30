@@ -1,8 +1,9 @@
+import { Alert } from './CustomAlert';
 
 import React, { useEffect, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -30,8 +31,7 @@ interface CheckoutProps {
   onBackToCart: () => void;
   onContinueShopping: () => void;
 }
-
-const API_URL = 'http://localhost:5000/api';
+const API_URL = 'https://online-order-system-1.onrender.com/api';
 
 const Checkout: React.FC<CheckoutProps> = ({
   onBackToCart,
@@ -40,8 +40,9 @@ const Checkout: React.FC<CheckoutProps> = ({
   const { cartItems, cartTotal, cartCount, clearCart } = useCart();
 
   // Contact and address form
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const { user } = useAuth();
+  const email = user?.email || '';
+  const phone = user?.phone || '';
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [address, setAddress] = useState('');
@@ -56,19 +57,58 @@ const Checkout: React.FC<CheckoutProps> = ({
   const [editingAddressId, setEditingAddressId] = useState<number | null>(null);
   const [addressLoading, setAddressLoading] = useState(false);
   const [savingAddress, setSavingAddress] = useState(false);
+  const [addressPickerOpen, setAddressPickerOpen] = useState(false);
+  const [showAddressForm, setShowAddressForm] = useState(false);
 
-  // Checkout states
-  const [shipping, setShipping] = useState<'standard' | 'express'>('standard');
+  // Checkout and backend pricing states
   const [loading, setLoading] = useState(false);
+  const [pricing, setPricing] = useState<any>(null);
+  const [pricingLoading, setPricingLoading] = useState(false);
+  const [pricingError, setPricingError] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState('');
 
-  const formatPrice = (price: number) => `₹${price.toFixed(2)}`;
+  const formatPrice = (price: number) => `₹${Number(price || 0).toFixed(2)}`;
+  const finalTotal = Number(pricing?.grandTotal || 0);
 
-  const gst = cartTotal * 0.05;
-  const shippingCost = shipping === 'express' ? 100 : 0;
-  const finalTotal = cartTotal + gst + shippingCost;
+  const calculateCheckoutPricing = async (couponCode = appliedCoupon) => {
+    if (!cartItems.length) { setPricing(null); setPricingLoading(false); return; }
+    try {
+      setPricingLoading(true);
+      setPricingError('');
+      const token = await getToken();
+      if (!token) throw new Error('Please login to calculate pricing.');
+      const response = await fetch(`${API_URL}/pricing/calculate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          items: cartItems.map(item => ({ id: Number(item.id), quantity: Number(item.quantity) })),
+          ...(couponCode.trim() ? { couponCode: couponCode.trim().toUpperCase() } : {}),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success || !data.pricing) {
+        throw new Error(data.message || 'Unable to calculate pricing.');
+      }
+      setPricing(data.pricing);
+    } catch (error: any) {
+      setPricing(null);
+      setPricingError(error?.message || 'Unable to calculate pricing.');
+    } finally {
+      setPricingLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    calculateCheckoutPricing(appliedCoupon);
+  }, [cartItems]);
 
   const getToken = async () => {
-    return await AsyncStorage.getItem('userToken');
+     return await AsyncStorage.getItem('greenbee_auth_token');
   };
 
   // Select an address
@@ -77,9 +117,10 @@ const Checkout: React.FC<CheckoutProps> = ({
 
     setSelectedAddressId(item.id);
     setEditingAddressId(null);
+    setAddressPickerOpen(false);
+    setShowAddressForm(false);
     setFirstName(nameParts[0] || '');
     setLastName(nameParts.slice(1).join(' '));
-    setPhone(item.phone);
     setAddress(item.address);
     setApartment(item.apartment || '');
     setCity(item.city);
@@ -88,7 +129,7 @@ const Checkout: React.FC<CheckoutProps> = ({
   };
 
   // Fetch saved addresses
-  const fetchSavedAddresses = async () => {
+  const fetchSavedAddresses = async (selectDefault = true) => {
     try {
       setAddressLoading(true);
 
@@ -119,10 +160,19 @@ const Checkout: React.FC<CheckoutProps> = ({
         addresses.find(item => Number(item.is_default) === 1) ||
         addresses[0];
 
-      if (defaultAddress) {
-        selectSavedAddress(defaultAddress);
-      } else {
-        setSelectedAddressId(null);
+      if (selectDefault) {
+        if (defaultAddress) {
+          selectSavedAddress(defaultAddress);
+        } else {
+          setSelectedAddressId(null);
+          setFirstName('');
+          setLastName('');
+          setAddress('');
+          setApartment('');
+          setCity('');
+          setState('');
+          setPincode('');
+        }
       }
     } catch (error) {
       console.log('Fetch saved addresses error:', error);
@@ -141,9 +191,10 @@ const Checkout: React.FC<CheckoutProps> = ({
 
     setEditingAddressId(item.id);
     setSelectedAddressId(item.id);
+    setAddressPickerOpen(false);
+    setShowAddressForm(true);
     setFirstName(nameParts[0] || '');
     setLastName(nameParts.slice(1).join(' '));
-    setPhone(item.phone);
     setAddress(item.address);
     setApartment(item.apartment || '');
     setCity(item.city);
@@ -211,6 +262,8 @@ const Checkout: React.FC<CheckoutProps> = ({
       }
 
       setEditingAddressId(null);
+      setShowAddressForm(false);
+      setAddressPickerOpen(false);
 
       Alert.alert(
         'Success',
@@ -219,7 +272,7 @@ const Checkout: React.FC<CheckoutProps> = ({
           : 'Address saved successfully.',
       );
 
-      await fetchSavedAddresses();
+      await fetchSavedAddresses(false);
     } catch (error: any) {
       Alert.alert(
         'Error',
@@ -339,6 +392,11 @@ const Checkout: React.FC<CheckoutProps> = ({
       return;
     }
 
+    if (pricingLoading || !pricing || pricingError) {
+      Alert.alert('Pricing unavailable', pricingError || 'Please wait while your bill is calculated.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -373,6 +431,7 @@ const Checkout: React.FC<CheckoutProps> = ({
             quantity: item.quantity,
             size: item.size || null,
           })),
+          ...(appliedCoupon ? { couponCode: appliedCoupon } : {}),
         }),
       });
 
@@ -404,415 +463,534 @@ const Checkout: React.FC<CheckoutProps> = ({
   };
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-    >
-      <TouchableOpacity style={styles.backButton} onPress={onBackToCart}>
-        <Text style={styles.backText}>‹ Back to Cart</Text>
-      </TouchableOpacity>
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.backButton} onPress={onBackToCart}>
+            <Text style={styles.backText}>‹</Text>
+          </TouchableOpacity>
+          <View style={styles.headerTextWrap}>
+            <Text style={styles.pageTitle}>Checkout</Text>
+            <Text style={styles.subtitle}>Review your order and delivery details</Text>
+          </View>
+        </View>
 
-      <Text style={styles.pageTitle}>Checkout</Text>
-      <Text style={styles.subtitle}>
-        Complete your details to place your order.
-      </Text>
+        {/* Contact Information */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Contact information</Text>
+          <Text style={styles.label}>Email address *</Text>
+         <TextInput
+  style={styles.input}
+  placeholder="Email Address"
+  placeholderTextColor="#9AA0AA"
+  value={email}
+  editable={false}
+  keyboardType="email-address"
+/>
+          <Text style={styles.label}>Phone number *</Text>
+          <TextInput
+  style={styles.input}
+  placeholder="Phone Number"
+  placeholderTextColor="#9AA0AA"
+  value={phone}
+  editable={false}
+  keyboardType="phone-pad"
+/>
+        </View>
 
-      {/* Contact Information */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Contact Information</Text>
+        {/* Delivery Address */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Delivery address</Text>
 
-        <Text style={styles.label}>Email Address *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="you@example.com"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-
-        <Text style={styles.label}>Phone Number *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter 10-digit phone number"
-          value={phone}
-          onChangeText={text =>
-            setPhone(text.replace(/[^0-9]/g, '').slice(0, 10))
-          }
-          keyboardType="phone-pad"
-          maxLength={10}
-        />
-      </View>
-
-      {/* Delivery Address */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Delivery Address</Text>
-
-        {addressLoading && (
-          <Text style={styles.optionSubtitle}>Loading saved addresses...</Text>
-        )}
-
-        {!addressLoading && savedAddresses.length > 0 && (
-          <View style={styles.savedAddressInfo}>
-            <Text style={styles.savedAddressTitle}>
-              Choose Delivery Address
-            </Text>
-
-            {savedAddresses.map(item => (
-              <View
-                key={item.id}
-                style={[
-                  styles.addressOption,
-                  selectedAddressId === item.id &&
-                    styles.addressOptionSelected,
-                ]}
-              >
-                <TouchableOpacity
-                  onPress={() => selectSavedAddress(item)}
-                  activeOpacity={0.8}
-                >
-                  <View style={styles.addressOptionHeader}>
-                    <Text style={styles.addressName}>{item.full_name}</Text>
-
-                    {Number(item.is_default) === 1 && (
-                      <Text style={styles.defaultBadge}>DEFAULT</Text>
-                    )}
+          {addressLoading ? (
+            <Text style={styles.optionSubtitle}>Loading saved addresses...</Text>
+          ) : (
+            <>
+              {selectedAddressId !== null || address.trim() ? (
+                <View style={styles.selectedAddressCard}>
+                  <View style={styles.selectedAddressTop}>
+                    <View style={styles.selectedAddressHeading}>
+                      <Text style={styles.selectedAddressName}>
+                        {`${firstName} ${lastName}`.trim() || 'Delivery address'}
+                      </Text>
+                      {Number(savedAddresses.find(item => item.id === selectedAddressId)?.is_default) === 1 && (
+                        <Text style={styles.defaultBadge}>DEFAULT</Text>
+                      )}
+                    </View>
+                    <TouchableOpacity
+                      style={styles.changeAddressButton}
+                      onPress={() => {
+                        setShowAddressForm(false);
+                        setAddressPickerOpen(true);
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.changeAddressText}>CHANGE</Text>
+                    </TouchableOpacity>
                   </View>
 
-                  <Text style={styles.savedAddressSubtitle}>
-                    {item.address}
-                    {item.apartment ? `, ${item.apartment}` : ''}
-                    {`, ${item.city}, ${item.state} - ${item.postal_code}`}
+                  <Text style={styles.selectedAddressLine}>
+                    {address}
+                    {apartment ? `, ${apartment}` : ''}
                   </Text>
-
-                  <Text style={styles.savedAddressSubtitle}>
-                    Phone: {item.phone}
+                  <Text style={styles.selectedAddressLine}>
+                    {city}, {state} - {pincode}
                   </Text>
-
-                  {selectedAddressId === item.id && (
-                    <Text style={styles.selectedAddressText}>✓ Selected</Text>
-                  )}
-                </TouchableOpacity>
-
-                <View style={styles.addressActions}>
+                  <Text style={styles.selectedAddressPhone}>
+                    Phone: {phone}
+                  </Text>
+                  <Text style={styles.selectedAddressTick}>✓ Selected for delivery</Text>
+                </View>
+              ) : (
+                <View style={styles.noAddressCard}>
+                  <Text style={styles.noAddressText}>
+                    No delivery address selected.
+                  </Text>
                   <TouchableOpacity
-                    style={styles.actionButton}
-                    onPress={() => editAddress(item)}
+                    style={styles.addAddressPrimaryButton}
+                    onPress={() => {
+                      setAddressPickerOpen(false);
+                      setShowAddressForm(true);
+                      setEditingAddressId(null);
+                      setFirstName(user?.first_name || '');
+                      setLastName(user?.last_name || '');
+                      setAddress('');
+                      setApartment('');
+                      setCity('');
+                      setState('');
+                      setPincode('');
+                    }}
                   >
-                    <Text style={styles.editText}>EDIT</Text>
-                  </TouchableOpacity>
-
-                  {Number(item.is_default) !== 1 && (
-                    <TouchableOpacity
-                      style={styles.actionButton}
-                      onPress={() => setDefaultAddress(item.id)}
-                    >
-                      <Text style={styles.defaultText}>SET DEFAULT</Text>
-                    </TouchableOpacity>
-                  )}
-
-                  <TouchableOpacity
-                    style={styles.actionButton}
-                    onPress={() => deleteAddress(item.id)}
-                  >
-                    <Text style={styles.deleteText}>DELETE</Text>
+                    <Text style={styles.addAddressPrimaryText}>+ ADD ADDRESS</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {!addressLoading && savedAddresses.length === 0 && (
-          <Text style={styles.optionSubtitle}>
-            No saved addresses found. Enter your delivery details below.
-          </Text>
-        )}
-
-        <Text style={styles.formHeading}>
-          {editingAddressId !== null ? 'Edit Address' : 'Address Details'}
-        </Text>
-
-        <View style={styles.nameRow}>
-          <View style={styles.nameField}>
-            <Text style={styles.label}>First Name *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="First name"
-              value={firstName}
-              onChangeText={setFirstName}
-            />
-          </View>
-
-          <View style={styles.nameField}>
-            <Text style={styles.label}>Last Name *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Last name"
-              value={lastName}
-              onChangeText={setLastName}
-            />
-          </View>
-        </View>
-
-        <Text style={styles.label}>Address *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="House number and street"
-          value={address}
-          onChangeText={setAddress}
-        />
-
-        <Text style={styles.label}>Apartment / Landmark</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Apartment, suite, etc. (optional)"
-          value={apartment}
-          onChangeText={setApartment}
-        />
-
-        <Text style={styles.label}>City *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="City"
-          value={city}
-          onChangeText={setCity}
-        />
-
-        <Text style={styles.label}>State *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="State"
-          value={state}
-          onChangeText={setState}
-        />
-
-        <Text style={styles.label}>PIN Code *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="6-digit PIN code"
-          value={pincode}
-          onChangeText={text =>
-            setPincode(text.replace(/[^0-9]/g, '').slice(0, 6))
-          }
-          keyboardType="number-pad"
-          maxLength={6}
-        />
-
-        <TouchableOpacity
-          style={styles.saveAddressButton}
-          onPress={saveAddress}
-          disabled={savingAddress}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.saveAddressButtonText}>
-            {savingAddress
-              ? 'SAVING...'
-              : editingAddressId !== null
-                ? 'UPDATE ADDRESS'
-                : '+ SAVE THIS ADDRESS'}
-          </Text>
-        </TouchableOpacity>
-
-        {editingAddressId !== null && (
-          <TouchableOpacity
-            style={styles.cancelEditButton}
-            onPress={() => {
-              setEditingAddressId(null);
-              const selected = savedAddresses.find(
-                item => item.id === selectedAddressId,
-              );
-              if (selected) {
-                selectSavedAddress(selected);
-              }
-            }}
-          >
-            <Text style={styles.cancelEditText}>Cancel Editing</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Shipping Method */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Shipping Method</Text>
-
-        <TouchableOpacity
-          style={[
-            styles.shippingOption,
-            shipping === 'standard' && styles.selectedOption,
-          ]}
-          onPress={() => setShipping('standard')}
-        >
-          <View style={styles.shippingText}>
-            <Text style={styles.optionTitle}>Standard Delivery</Text>
-            <Text style={styles.optionSubtitle}>Regular delivery</Text>
-          </View>
-          <Text style={styles.optionPrice}>FREE</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.shippingOption,
-            shipping === 'express' && styles.selectedOption,
-          ]}
-          onPress={() => setShipping('express')}
-        >
-          <View style={styles.shippingText}>
-            <Text style={styles.optionTitle}>Express Delivery</Text>
-            <Text style={styles.optionSubtitle}>Faster delivery</Text>
-          </View>
-          <Text style={styles.optionPrice}>₹100.00</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Order Summary */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>
-          Order Summary ({cartCount} items)
-        </Text>
-
-        {cartItems.map((item, index) => (
-          <View
-            key={`${item.id}-${item.size ?? ''}-${index}`}
-            style={styles.orderItem}
-          >
-            <View style={styles.orderItemDetails}>
-              <Text style={styles.orderItemName}>{item.name}</Text>
-
-              {!!item.size && (
-                <Text style={styles.orderItemQuantity}>
-                  Size: {item.size}
-                </Text>
               )}
 
-              <Text style={styles.orderItemQuantity}>
-                Quantity: {item.quantity}
+              {addressPickerOpen && (
+                <View style={styles.addressPickerPanel}>
+                  <View style={styles.addressPickerHeader}>
+                    <Text style={styles.savedAddressTitle}>Choose a saved address</Text>
+                    <TouchableOpacity onPress={() => setAddressPickerOpen(false)}>
+                      <Text style={styles.closePickerText}>CLOSE</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {savedAddresses.length > 0 ? (
+                    savedAddresses.map(item => (
+                      <View
+                        key={item.id}
+                        style={[
+                          styles.addressOption,
+                          selectedAddressId === item.id && styles.addressOptionSelected,
+                        ]}
+                      >
+                        <TouchableOpacity
+                          onPress={() => selectSavedAddress(item)}
+                          activeOpacity={0.8}
+                        >
+                          <View style={styles.addressOptionHeader}>
+                            <Text style={styles.addressName}>{item.full_name}</Text>
+                            {Number(item.is_default) === 1 && (
+                              <Text style={styles.defaultBadge}>DEFAULT</Text>
+                            )}
+                          </View>
+                          <Text style={styles.savedAddressSubtitle}>
+                            {item.address}
+                            {item.apartment ? `, ${item.apartment}` : ''}
+                            {`, ${item.city}, ${item.state} - ${item.postal_code}`}
+                          </Text>
+                          <Text style={styles.savedAddressSubtitle}>
+                            Phone: {item.phone}
+                          </Text>
+                          {selectedAddressId === item.id && (
+                            <Text style={styles.selectedAddressText}>✓ Currently selected</Text>
+                          )}
+                        </TouchableOpacity>
+
+                        <View style={styles.addressActions}>
+                          <TouchableOpacity
+                            style={styles.actionButton}
+                            onPress={() => editAddress(item)}
+                          >
+                            <Text style={styles.editText}>EDIT</Text>
+                          </TouchableOpacity>
+                          {Number(item.is_default) !== 1 && (
+                            <TouchableOpacity
+                              style={styles.actionButton}
+                              onPress={() => setDefaultAddress(item.id)}
+                            >
+                              <Text style={styles.defaultText}>SET DEFAULT</Text>
+                            </TouchableOpacity>
+                          )}
+                          <TouchableOpacity
+                            style={styles.actionButton}
+                            onPress={() => deleteAddress(item.id)}
+                          >
+                            <Text style={styles.deleteText}>DELETE</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))
+                  ) : (
+                    <Text style={styles.optionSubtitle}>You have no saved addresses yet.</Text>
+                  )}
+
+                  <TouchableOpacity
+                    style={styles.addAddressButton}
+                    onPress={() => {
+                      setEditingAddressId(null);
+                      setAddressPickerOpen(false);
+                      setShowAddressForm(true);
+                      setFirstName(user?.first_name || '');
+                      setLastName(user?.last_name || '');
+                      setAddress('');
+                      setApartment('');
+                      setCity('');
+                      setState('');
+                      setPincode('');
+                    }}
+                  >
+                    <Text style={styles.addAddressButtonText}>+ ADD NEW ADDRESS</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {showAddressForm && (
+                <View style={styles.addressFormPanel}>
+                  <View style={styles.addressPickerHeader}>
+                    <Text style={styles.formHeading}>
+                      {editingAddressId !== null ? 'Edit address' : 'Add new address'}
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setShowAddressForm(false);
+                        setEditingAddressId(null);
+                        if (selectedAddressId !== null) {
+                          const selected = savedAddresses.find(item => item.id === selectedAddressId);
+                          if (selected) selectSavedAddress(selected);
+                        }
+                      }}
+                    >
+                      <Text style={styles.closePickerText}>CANCEL</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.nameRow}>
+                    <View style={styles.nameField}>
+                      <Text style={styles.label}>First name *</Text>
+                      <TextInput
+                        style={styles.input}
+                        placeholder="First name"
+                        placeholderTextColor="#9AA0AA"
+                        value={firstName}
+                        onChangeText={setFirstName}
+                      />
+                    </View>
+                    <View style={styles.nameField}>
+                      <Text style={styles.label}>Last name *</Text>
+                      <TextInput
+                        style={styles.input}
+                        placeholder="Last name"
+                        placeholderTextColor="#9AA0AA"
+                        value={lastName}
+                        onChangeText={setLastName}
+                      />
+                    </View>
+                  </View>
+
+                  <Text style={styles.label}>Address *</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="House number and street"
+                    placeholderTextColor="#9AA0AA"
+                    value={address}
+                    onChangeText={setAddress}
+                  />
+                  <Text style={styles.label}>Apartment / landmark</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Apartment, suite, etc. (optional)"
+                    placeholderTextColor="#9AA0AA"
+                    value={apartment}
+                    onChangeText={setApartment}
+                  />
+                  <View style={styles.nameRow}>
+                    <View style={styles.nameField}>
+                      <Text style={styles.label}>City *</Text>
+                      <TextInput
+                        style={styles.input}
+                        placeholder="City"
+                        placeholderTextColor="#9AA0AA"
+                        value={city}
+                        onChangeText={setCity}
+                      />
+                    </View>
+                    <View style={styles.nameField}>
+                      <Text style={styles.label}>State *</Text>
+                      <TextInput
+                        style={styles.input}
+                        placeholder="State"
+                        placeholderTextColor="#9AA0AA"
+                        value={state}
+                        onChangeText={setState}
+                      />
+                    </View>
+                  </View>
+                  <Text style={styles.label}>PIN code *</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="6-digit PIN code"
+                    placeholderTextColor="#9AA0AA"
+                    value={pincode}
+                    onChangeText={text => setPincode(text.replace(/[^0-9]/g, '').slice(0, 6))}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                  />
+
+                  <TouchableOpacity
+                    style={styles.saveAddressButton}
+                    onPress={saveAddress}
+                    disabled={savingAddress}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.saveAddressButtonText}>
+                      {savingAddress
+                        ? 'SAVING...'
+                        : editingAddressId !== null
+                          ? 'UPDATE ADDRESS'
+                          : 'SAVE ADDRESS'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </>
+          )}
+        </View>
+
+        {/* Delivery information */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Delivery option</Text>
+          <View style={styles.shippingOption}>
+            <View style={styles.shippingText}>
+              <Text style={styles.optionTitle}>Standard delivery</Text>
+              <Text style={styles.optionSubtitle}>Delivery charges are calculated by the server</Text>
+            </View>
+            <Text style={styles.optionPrice}>As applicable</Text>
+          </View>
+        </View>
+
+        {/* Order Items */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Your order ({cartCount} items)</Text>
+          {cartItems.map((item, index) => (
+            <View
+              key={`${item.id}-${item.size ?? ''}-${index}`}
+              style={styles.orderItem}
+            >
+              <View style={styles.orderItemDetails}>
+                <Text style={styles.orderItemName}>{item.name}</Text>
+                {!!item.size && (
+                  <Text style={styles.orderItemQuantity}>Size: {item.size}</Text>
+                )}
+                <Text style={styles.orderItemQuantity}>
+                  Qty: {item.quantity}
+                </Text>
+              </View>
+              <Text style={styles.orderItemPrice}>
+                {formatPrice(item.price * item.quantity)}
               </Text>
             </View>
+          ))}
+        </View>
 
-            <Text style={styles.orderItemPrice}>
-              {formatPrice(item.price * item.quantity)}
-            </Text>
+        {/* Bill Details */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Bill details</Text>
+          <Text style={styles.label}>Have a coupon?</Text>
+          <View style={styles.couponRow}>
+            <TextInput
+              style={styles.couponInput}
+              placeholder="Enter coupon code"
+              placeholderTextColor="#9AA0AA"
+              autoCapitalize="characters"
+              value={couponInput}
+              onChangeText={setCouponInput}
+              editable={!pricingLoading && !loading}
+            />
+            <TouchableOpacity
+              style={styles.couponButton}
+              onPress={async () => {
+                const code = couponInput.trim().toUpperCase();
+                if (!code) {
+                  Alert.alert('Coupon required', 'Please enter a coupon code.');
+                  return;
+                }
+                setAppliedCoupon(code);
+                await calculateCheckoutPricing(code);
+              }}
+              disabled={pricingLoading || loading}
+            >
+              <Text style={styles.couponButtonText}>{pricingLoading ? 'WAIT' : 'APPLY'}</Text>
+            </TouchableOpacity>
           </View>
-        ))}
-
-        <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>Subtotal</Text>
-          <Text style={styles.totalValue}>{formatPrice(cartTotal)}</Text>
+          {!!appliedCoupon && (
+            <TouchableOpacity
+              onPress={async () => {
+                setAppliedCoupon('');
+                setCouponInput('');
+                await calculateCheckoutPricing('');
+              }}
+              style={styles.removeCouponButton}
+            >
+              <Text style={styles.removeCouponText}>Remove coupon ({appliedCoupon})</Text>
+            </TouchableOpacity>
+          )}
+          {pricingLoading ? (
+            <Text style={styles.pricingInfo}>Calculating your bill...</Text>
+          ) : pricingError ? (
+            <Text style={styles.pricingError}>{pricingError}</Text>
+          ) : pricing ? (
+            <>
+              <View style={styles.totalRow}><Text style={styles.totalLabel}>Items total</Text><Text style={styles.totalValue}>{formatPrice(pricing.subtotal)}</Text></View>
+              {Number(pricing.productTax) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Product GST</Text><Text style={styles.totalValue}>{formatPrice(pricing.productTax)}</Text></View>}
+              {Number(pricing.productTaxAdded) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>GST added to total</Text><Text style={styles.totalValue}>{formatPrice(pricing.productTaxAdded)}</Text></View>}
+              {Number(pricing.couponDiscount) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Coupon discount</Text><Text style={styles.freeValue}>−{formatPrice(pricing.couponDiscount)}</Text></View>}
+              <View style={styles.totalRow}><Text style={styles.totalLabel}>Delivery charge</Text><Text style={Number(pricing.deliveryFee) === 0 ? styles.freeValue : styles.totalValue}>{Number(pricing.deliveryFee) === 0 ? 'FREE' : formatPrice(pricing.deliveryFee)}</Text></View>
+              {Number(pricing.smallCartFee) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Small cart fee</Text><Text style={styles.totalValue}>{formatPrice(pricing.smallCartFee)}</Text></View>}
+              {Number(pricing.handlingFee) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Handling fee</Text><Text style={styles.totalValue}>{formatPrice(pricing.handlingFee)}</Text></View>}
+              {Number(pricing.platformFee) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Platform fee</Text><Text style={styles.totalValue}>{formatPrice(pricing.platformFee)}</Text></View>}
+              {Number(pricing.serviceFeeTax) > 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Service fee GST</Text><Text style={styles.totalValue}>{formatPrice(pricing.serviceFeeTax)}</Text></View>}
+              {Number(pricing.roundingAdjustment) !== 0 && <View style={styles.totalRow}><Text style={styles.totalLabel}>Rounding adjustment</Text><Text style={styles.totalValue}>{formatPrice(pricing.roundingAdjustment)}</Text></View>}
+              <View style={styles.divider} />
+              <View style={styles.grandTotalRow}><Text style={styles.grandTotalLabel}>Grand total</Text><Text style={styles.grandTotalValue}>{formatPrice(pricing.grandTotal)}</Text></View>
+              <Text style={styles.taxNote}>Taxes and charges are calculated using current server pricing settings.</Text>
+            </>
+          ) : <Text style={styles.pricingInfo}>Pricing will appear here.</Text>}
         </View>
 
-        <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>GST (5%)</Text>
-          <Text style={styles.totalValue}>{formatPrice(gst)}</Text>
-        </View>
-
-        <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>Shipping</Text>
-          <Text style={styles.totalValue}>
-            {shippingCost === 0 ? 'FREE' : formatPrice(shippingCost)}
-          </Text>
-        </View>
-
-        <View style={styles.divider} />
-
-        <View style={styles.totalRow}>
-          <Text style={styles.grandTotalLabel}>Total</Text>
-          <Text style={styles.grandTotalValue}>
-            {formatPrice(finalTotal)}
-          </Text>
-        </View>
-      </View>
-
-      {/* Place Order */}
-      <TouchableOpacity
-        style={[styles.payButton, loading && styles.disabledButton]}
-        onPress={handlePayNow}
-        activeOpacity={0.8}
-        disabled={loading}
-      >
-        <Text style={styles.payButtonText}>
-          {loading
-            ? 'PLACING ORDER...'
-            : `PLACE ORDER · ${formatPrice(finalTotal)}`}
+        <Text style={styles.footerNote}>
+          Cash on Delivery is currently available. No online payment will be
+          processed through this checkout.
         </Text>
-      </TouchableOpacity>
+      </ScrollView>
 
-      <Text style={styles.footerNote}>
-        Cash on Delivery is currently available. No online payment will be
-        processed through this checkout.
-      </Text>
-    </ScrollView>
+      <View style={styles.bottomBar}>
+        <View style={styles.bottomTotalRow}>
+          <Text style={styles.bottomTotalLabel}>Payable amount</Text>
+          <Text style={styles.bottomTotalValue}>{formatPrice(finalTotal)}</Text>
+        </View>
+        <TouchableOpacity
+          style={[styles.payButton, loading && styles.disabledButton]}
+          onPress={handlePayNow}
+          activeOpacity={0.8}
+          disabled={loading || pricingLoading || !pricing || !!pricingError}
+        >
+          <Text style={styles.payButtonText}>
+            {loading ? 'PLACING ORDER...' : pricingLoading ? 'CALCULATING...' : `PLACE ORDER · ${formatPrice(finalTotal)}`}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  couponRow: {flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8},
+  couponInput: {flex: 1, borderWidth: 1, borderColor: '#DDE4DA', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: '#303238', backgroundColor: '#FAFBFD'},
+  couponButton: {backgroundColor: '#36864B', paddingHorizontal: 16, paddingVertical: 13, borderRadius: 10},
+  couponButtonText: {color: '#FFFFFF', fontWeight: '800', fontSize: 12},
+  removeCouponButton: {alignSelf: 'flex-start', paddingVertical: 5, marginBottom: 8},
+  removeCouponText: {color: '#B42318', fontSize: 12, fontWeight: '700'},
+  pricingInfo: {color: '#7B8290', fontSize: 12, marginVertical: 12},
+  pricingError: {color: '#B42318', fontSize: 12, marginVertical: 12},
+  screen: {
+    flex: 1,
+    backgroundColor: '#F3F4F9',
+  },
   container: {
     flex: 1,
-    backgroundColor: '#F7F5F0',
   },
   content: {
-    padding: 20,
-    paddingBottom: 40,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 24,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 18,
   },
   backButton: {
-    alignSelf: 'flex-start',
-    paddingVertical: 10,
-    marginBottom: 12,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8EAF0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
   },
   backText: {
-    fontSize: 15,
-    color: '#287A43',
-    fontWeight: '600',
+    color: '#333840',
+    fontSize: 30,
+    lineHeight: 34,
+    marginTop: -4,
+  },
+  headerTextWrap: {
+    flex: 1,
   },
   pageTitle: {
-    fontSize: 30,
-    fontWeight: 'bold',
-    color: '#252525',
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#303238',
   },
   subtitle: {
-    fontSize: 14,
-    color: '#777777',
-    marginTop: 8,
-    marginBottom: 24,
+    fontSize: 13,
+    color: '#7B8290',
+    marginTop: 3,
   },
   section: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 18,
     padding: 16,
-    marginBottom: 18,
-    elevation: 2,
+    marginBottom: 14,
+    elevation: 1,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#252525',
-    marginBottom: 18,
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#303238',
+    marginBottom: 16,
   },
   formHeading: {
     fontSize: 15,
-    fontWeight: 'bold',
-    color: '#252525',
-    marginTop: 12,
-    marginBottom: 14,
+    fontWeight: '800',
+    color: '#303238',
+    marginTop: 14,
+    marginBottom: 12,
   },
   label: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#444444',
+    fontWeight: '700',
+    color: '#515865',
     marginBottom: 7,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#DCDAD3',
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    borderColor: '#E3E6EC',
+    borderRadius: 11,
+    paddingHorizontal: 13,
     paddingVertical: 12,
-    fontSize: 15,
-    color: '#252525',
-    backgroundColor: '#FFFFFF',
-    marginBottom: 15,
+    fontSize: 14,
+    color: '#303238',
+    backgroundColor: '#FAFBFD',
+    marginBottom: 14,
   },
   nameRow: {
     flexDirection: 'row',
@@ -823,30 +1001,141 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   savedAddressInfo: {
-    marginBottom: 18,
+    marginBottom: 14,
+  },
+  selectedAddressCard: {
+    borderWidth: 1,
+    borderColor: '#278719',
+    borderRadius: 13,
+    backgroundColor: '#F5FBF3',
+    padding: 13,
+  },
+  selectedAddressTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  selectedAddressHeading: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  selectedAddressName: {
+    color: '#303238',
+    fontSize: 15,
+    fontWeight: '800',
+    marginRight: 8,
+  },
+  changeAddressButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: '#E6F3E2',
+  },
+  changeAddressText: {
+    color: '#278719',
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  selectedAddressLine: {
+    color: '#626A78',
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  selectedAddressPhone: {
+    color: '#737B89',
+    fontSize: 12,
+    marginTop: 5,
+  },
+  selectedAddressTick: {
+    color: '#278719',
+    fontSize: 12,
+    fontWeight: '800',
+    marginTop: 8,
+  },
+  noAddressCard: {
+    borderWidth: 1,
+    borderColor: '#E3E6EC',
+    borderRadius: 12,
+    padding: 14,
+    backgroundColor: '#FAFBFD',
+  },
+  noAddressText: {
+    color: '#687184',
+    fontSize: 13,
+    marginBottom: 12,
+  },
+  addAddressPrimaryButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#278719',
+    borderRadius: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  addAddressPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  addressPickerPanel: {
+    marginTop: 13,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#EAEDEF',
+  },
+  addressFormPanel: {
+    marginTop: 13,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#EAEDEF',
+  },
+  addressPickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  closePickerText: {
+    color: '#278719',
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  addAddressButton: {
+    borderWidth: 1,
+    borderColor: '#278719',
+    borderRadius: 11,
+    padding: 13,
+    alignItems: 'center',
+    marginTop: 13,
+  },
+  addAddressButtonText: {
+    color: '#278719',
+    fontSize: 13,
+    fontWeight: '800',
   },
   savedAddressTitle: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#252525',
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#303238',
     marginBottom: 4,
   },
   savedAddressSubtitle: {
     fontSize: 12,
-    color: '#777777',
+    color: '#737B89',
     marginTop: 5,
     lineHeight: 18,
   },
   addressOption: {
     borderWidth: 1,
-    borderColor: '#DCDAD3',
-    borderRadius: 10,
+    borderColor: '#E3E6EC',
+    borderRadius: 12,
     padding: 12,
     marginTop: 10,
   },
   addressOptionSelected: {
-    borderColor: '#287A43',
-    backgroundColor: '#F1F8F2',
+    borderColor: '#278719',
+    backgroundColor: '#F3FAF1',
   },
   addressOptionHeader: {
     flexDirection: 'row',
@@ -855,20 +1144,20 @@ const styles = StyleSheet.create({
   },
   addressName: {
     fontSize: 14,
-    fontWeight: 'bold',
-    color: '#252525',
+    fontWeight: '800',
+    color: '#303238',
     flex: 1,
   },
   defaultBadge: {
     fontSize: 10,
-    fontWeight: 'bold',
-    color: '#287A43',
+    fontWeight: '800',
+    color: '#278719',
     marginLeft: 8,
   },
   selectedAddressText: {
     fontSize: 12,
-    color: '#287A43',
-    fontWeight: 'bold',
+    color: '#278719',
+    fontWeight: '800',
     marginTop: 8,
   },
   addressActions: {
@@ -876,7 +1165,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#EAEAE5',
+    borderTopColor: '#EAEDEF',
     marginTop: 12,
     paddingTop: 8,
     gap: 16,
@@ -885,32 +1174,32 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   editText: {
-    color: '#287A43',
+    color: '#278719',
     fontSize: 11,
-    fontWeight: 'bold',
+    fontWeight: '800',
   },
   defaultText: {
-    color: '#555555',
+    color: '#59616D',
     fontSize: 11,
-    fontWeight: 'bold',
+    fontWeight: '800',
   },
   deleteText: {
     color: '#C0392B',
     fontSize: 11,
-    fontWeight: 'bold',
+    fontWeight: '800',
   },
   saveAddressButton: {
     borderWidth: 1,
-    borderColor: '#287A43',
-    borderRadius: 8,
-    padding: 12,
+    borderColor: '#278719',
+    borderRadius: 11,
+    padding: 13,
     alignItems: 'center',
     marginTop: 2,
   },
   saveAddressButtonText: {
-    color: '#287A43',
+    color: '#278719',
     fontSize: 13,
-    fontWeight: 'bold',
+    fontWeight: '800',
   },
   cancelEditButton: {
     alignItems: 'center',
@@ -918,41 +1207,46 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   cancelEditText: {
-    color: '#777777',
+    color: '#737B89',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   shippingOption: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#DCDAD3',
-    borderRadius: 10,
+    borderColor: '#E3E6EC',
+    borderRadius: 12,
     padding: 14,
     marginBottom: 10,
   },
   selectedOption: {
-    borderColor: '#287A43',
-    backgroundColor: '#F1F8F2',
+    borderColor: '#278719',
+    backgroundColor: '#F3FAF1',
   },
   shippingText: {
     flex: 1,
   },
   optionTitle: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#252525',
+    fontWeight: '800',
+    color: '#303238',
   },
   optionSubtitle: {
     fontSize: 12,
-    color: '#777777',
+    color: '#737B89',
     marginTop: 4,
+  },
+  freeValue: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#2677D9',
   },
   optionPrice: {
     fontSize: 13,
-    fontWeight: 'bold',
-    color: '#287A43',
+    fontWeight: '800',
+    color: '#278719',
     marginLeft: 8,
   },
   orderItem: {
@@ -960,81 +1254,113 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEEEEA',
+    borderTopWidth: 1,
+    borderTopColor: '#EEF0F4',
   },
   orderItemDetails: {
     flex: 1,
+    paddingRight: 10,
   },
   orderItemName: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#333333',
+    fontWeight: '700',
+    color: '#343840',
   },
   orderItemQuantity: {
     fontSize: 12,
-    color: '#777777',
+    color: '#737B89',
     marginTop: 4,
   },
   orderItemPrice: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#333333',
-    marginLeft: 10,
+    fontWeight: '800',
+    color: '#303238',
   },
   totalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 14,
+    marginBottom: 15,
   },
   totalLabel: {
     fontSize: 14,
-    color: '#666666',
+    color: '#626A78',
   },
   totalValue: {
     fontSize: 14,
-    color: '#333333',
-    fontWeight: '500',
+    color: '#303238',
+    fontWeight: '700',
   },
   divider: {
     height: 1,
-    backgroundColor: '#E5E1DA',
-    marginTop: 18,
+    backgroundColor: '#ECEEF2',
+    marginHorizontal: -16,
+    marginTop: 2,
+    marginBottom: 16,
+  },
+  grandTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   grandTotalLabel: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#252525',
+    fontWeight: '800',
+    color: '#303238',
   },
   grandTotalValue: {
-    fontSize: 23,
-    fontWeight: 'bold',
-    color: '#287A43',
+    fontSize: 21,
+    fontWeight: '800',
+    color: '#303238',
+  },
+  taxNote: {
+    fontSize: 11,
+    color: '#8A909C',
+    marginTop: 9,
+  },
+  bottomBar: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingTop: 11,
+    paddingBottom: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#E9EBF0',
+  },
+  bottomTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 9,
+  },
+  bottomTotalLabel: {
+    fontSize: 13,
+    color: '#737B89',
+  },
+  bottomTotalValue: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#303238',
   },
   payButton: {
     minHeight: 54,
-    borderRadius: 28,
-    backgroundColor: '#287A43',
+    borderRadius: 13,
+    backgroundColor: '#278719',
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 12,
-    marginTop: 4,
   },
   disabledButton: {
     opacity: 0.6,
   },
   payButtonText: {
     color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: 'bold',
-    letterSpacing: 0.5,
+    fontSize: 15,
+    fontWeight: '800',
   },
   footerNote: {
     textAlign: 'center',
     fontSize: 11,
-    color: '#888888',
-    marginTop: 14,
+    color: '#858C98',
+    marginTop: 4,
     lineHeight: 17,
   },
 });
