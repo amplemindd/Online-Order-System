@@ -1,6 +1,6 @@
 import { Alert } from './CustomAlert';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+const TrackingWebView: any = WebView;
 
 const API_URL = 'https://online-order-system-1.onrender.com/api';
 
@@ -81,6 +82,50 @@ const formatStatus = (value?: string) =>
     .replace(/_/g, ' ')
     .replace(/\b\w/g, letter => letter.toUpperCase());
 
+const mapHtml = `
+  <!DOCTYPE html>
+  <html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <style>
+      html, body, #map {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+      const map = L.map('map').setView([21.1458, 79.0882], 16);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      let riderMarker = null;
+
+      function updateRiderLocation(latitude, longitude) {
+        const position = [latitude, longitude];
+
+        if (!riderMarker) {
+          riderMarker = L.marker(position)
+            .addTo(map)
+            .bindPopup('Your delivery rider');
+        } else {
+          riderMarker.setLatLng(position);
+        }
+
+        map.panTo(position);
+      }
+    </script>
+  </body>
+  </html>
+`;
+
 const OrderHistory: React.FC<Props> = ({ onBack }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<OrderDetails | null>(null);
@@ -89,6 +134,7 @@ const OrderHistory: React.FC<Props> = ({ onBack }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [trackingOrderId, setTrackingOrderId] = useState<number | null>(null);
   const [rider, setRider] = useState<RiderTracking | null>(null);
+  const mapWebViewRef = useRef<any>(null);
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [trackingError, setTrackingError] = useState('');
 
@@ -148,6 +194,33 @@ useEffect(() => {
 
   return () => clearInterval(interval);
 }, [trackingOrderId]);
+
+
+useEffect(() => {
+  if (trackingOrderId === null || !rider) {
+    return;
+  }
+
+  const latitude = Number(rider.latitude);
+  const longitude = Number(rider.longitude);
+
+  const hasLocation =
+    rider.latitude !== null &&
+    rider.longitude !== null &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude);
+
+  if (!hasLocation) {
+    return;
+  }
+
+  mapWebViewRef.current?.injectJavaScript(`
+    if (typeof updateRiderLocation === 'function') {
+      updateRiderLocation(${latitude}, ${longitude});
+    }
+    true;
+  `);
+}, [rider, trackingOrderId]);
 
 const startTracking = (orderId: number) => {
   setRider(null);
@@ -310,37 +383,6 @@ if (trackingOrderId !== null) {
     Number.isFinite(latitude) &&
     Number.isFinite(longitude);
 
-  const mapHtml = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-      <style>
-        html, body, #map { height: 100%; margin: 0; padding: 0; }
-      </style>
-    </head>
-    <body>
-      <div id="map"></div>
-      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-      <script>
-        const map = L.map('map').setView(
-          [${hasLocation ? latitude : 21.1458}, ${hasLocation ? longitude : 79.0882}],
-          16
-        );
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap contributors'
-        }).addTo(map);
-        ${hasLocation ? `
-          L.marker([${latitude}, ${longitude}])
-            .addTo(map)
-            .bindPopup('Your delivery rider')
-            .openPopup();
-        ` : ''}
-      </script>
-    </body>
-    </html>
-  `;
 
   return (
     <View style={styles.container}>
@@ -369,14 +411,31 @@ if (trackingOrderId !== null) {
         </View>
       ) : null}
 
-      {rider && hasLocation && (
+      {rider && (
         <View style={{ height: 400, marginTop: 15, overflow: 'hidden', borderRadius: 12 }}>
-          <WebView
-            source={{ html: mapHtml }}
-            javaScriptEnabled
-            domStorageEnabled
-            originWhitelist={['*']}
-          />
+          <TrackingWebView
+  ref={mapWebViewRef}
+  source={{ html: mapHtml }}
+  javaScriptEnabled
+  domStorageEnabled
+  originWhitelist={['*']}
+  onLoadEnd={() => {
+    const latitude = Number(rider?.latitude);
+    const longitude = Number(rider?.longitude);
+
+    if (
+      rider?.latitude !== null &&
+      rider?.longitude !== null &&
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude)
+    ) {
+      mapWebViewRef.current?.injectJavaScript(`
+        updateRiderLocation(${latitude}, ${longitude});
+        true;
+      `);
+    }
+  }}
+/>
         </View>
       )}
 

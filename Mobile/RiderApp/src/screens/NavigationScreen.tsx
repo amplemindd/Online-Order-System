@@ -22,17 +22,19 @@ interface NavigationScreenProps {
   order: RiderOrder;
   onBack?: () => void;
   onArrived?: () => void;
+  onPickupConfirmed?: () => void;
 }
 
 const NavigationScreen: React.FC<NavigationScreenProps> = ({
   order,
   onBack,
   onArrived,
+  onPickupConfirmed,
 }) => {
-  const [navigationStage, setNavigationStage] = useState<'pickup' | 'delivery'>(
-    'pickup',
-  );
-
+const [navigationStage, setNavigationStage] = useState<'pickup' | 'delivery'>(
+  order.rider_status === 'picked_up' ? 'delivery' : 'pickup',
+);
+  
 const [isUpdating, setIsUpdating] = useState(false);
 
 useEffect(() => {
@@ -88,6 +90,7 @@ const handleConfirmPickup = async () => {
     }
 
     setNavigationStage('delivery');
+    onPickupConfirmed?.();
     Alert.alert('Pickup Confirmed', 'Order collected successfully.');
 
   } catch (error: any) {
