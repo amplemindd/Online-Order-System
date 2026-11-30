@@ -1,4 +1,5 @@
 import React, {useState, useEffect} from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
   Text,
@@ -41,7 +42,6 @@ const Cart: React.FC<CartProps> = ({
     removeFromCart,
     cartCount,
     cartTotal,
-    isCartLoading,
   } = useCart();
 
   const {addToWishlist} = useWishlist();
@@ -51,6 +51,9 @@ const Cart: React.FC<CartProps> = ({
   const [dealItems, setDealItems] = useState<ApiProduct[]>([]);
   const [dealsLoading, setDealsLoading] = useState(false);
   const [busyItem, setBusyItem] = useState<string | null>(null);
+  const [pricing, setPricing] = useState<any>(null);
+  const [pricingLoading, setPricingLoading] = useState(false);
+  const [pricingError, setPricingError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -89,13 +92,35 @@ const Cart: React.FC<CartProps> = ({
     };
   }, []); // fixed: was "}, [];"
 
-  const subtotal = cartTotal;
-  const itemCount = cartCount;
+  useEffect(() => {
+    let active = true;
+    const calculate = async () => {
+      if (!cartItems.length) { setPricing(null); setPricingError(''); setPricingLoading(false); return; }
+      try {
+        setPricingLoading(true);
+        setPricingError('');
+        const token = await AsyncStorage.getItem('greenbee_auth_token');
+        if (!token) throw new Error('Please login to calculate pricing.');
+        const response = await fetch(`${API_BASE}/pricing/calculate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, Accept: 'application/json' },
+          body: JSON.stringify({ items: cartItems.map(item => ({ id: Number(item.id), quantity: Number(item.quantity) })) }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success || !data.pricing) throw new Error(data.message || 'Unable to calculate pricing.');
+        if (active) setPricing(data.pricing);
+      } catch (error: any) {
+        if (active) { setPricing(null); setPricingError(error?.message || 'Unable to calculate pricing.'); }
+      } finally { if (active) setPricingLoading(false); }
+    };
+    calculate();
+    return () => { active = false; };
+  }, [cartItems]);
 
-  // Do not invent MRP/discount values: the current cart API only supplies selling price.
-  const gst = subtotal * 0.05;
-  const deliveryFee = 0;
-  const total = subtotal + gst + deliveryFee;
+  const subtotal = pricing?.subtotal ?? cartTotal;
+  const itemCount = cartCount;
+  const total = pricing?.grandTotal ?? 0;
+  const money = (value: number) => `₹${Number(value || 0).toFixed(2)}`;
 
   const getImageUri = (imagePath: string | null | undefined) => {
     if (!imagePath) return null;
@@ -299,12 +324,7 @@ const Cart: React.FC<CartProps> = ({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}>
         <View style={styles.cartCard}>
-          {isCartLoading ? (
-            <View style={styles.loadingBox}>
-              <ActivityIndicator size="large" color="#36864B" />
-              <Text style={styles.emptyText}>Loading your cart...</Text>
-            </View>
-          ) : cartItems.length > 0 ? (
+          {cartItems.length > 0 ? (
             cartItems.map(renderProduct)
           ) : (
             <View style={styles.loadingBox}>
@@ -362,23 +382,26 @@ const Cart: React.FC<CartProps> = ({
           </View>
 
           <View style={styles.billContent}>
-            <View style={styles.billRow}>
-              <Text style={styles.billLabel}>Item Total</Text>
-              <Text style={styles.billValue}>₹{subtotal.toFixed(2)}</Text>
-            </View>
-            <View style={styles.billRow}>
-              <Text style={styles.billLabel}>Delivery Fee</Text>
-              <Text style={styles.freeText}>FREE</Text>
-            </View>
-            <View style={styles.billRow}>
-              <Text style={styles.billLabel}>GST (5%)</Text>
-              <Text style={styles.billValue}>₹{gst.toFixed(2)}</Text>
-            </View>
-            <View style={styles.billDivider} />
-            <View style={styles.billRow}>
-              <Text style={styles.grandTotalLabel}>Grand total</Text>
-              <Text style={styles.grandTotalValue}>₹{total.toFixed(2)}</Text>
-            </View>
+            {pricingLoading ? (
+              <View style={styles.pricingStatus}><ActivityIndicator size="small" color="#36864B" /><Text style={styles.pricingStatusText}>Calculating bill...</Text></View>
+            ) : pricingError ? (
+              <Text style={styles.pricingError}>{pricingError}</Text>
+            ) : pricing ? (
+              <>
+                <View style={styles.billRow}><Text style={styles.billLabel}>Item Total</Text><Text style={styles.billValue}>{money(pricing.subtotal)}</Text></View>
+                {pricing.productTax > 0 && <View style={styles.billRow}><Text style={styles.billLabel}>Product GST</Text><Text style={styles.billValue}>{money(pricing.productTax)}</Text></View>}
+                {pricing.productTaxAdded > 0 && <View style={styles.billRow}><Text style={styles.billLabel}>GST added to total</Text><Text style={styles.billValue}>{money(pricing.productTaxAdded)}</Text></View>}
+                {pricing.couponDiscount > 0 && <View style={styles.billRow}><Text style={styles.billLabel}>Coupon discount</Text><Text style={styles.freeText}>−{money(pricing.couponDiscount)}</Text></View>}
+                <View style={styles.billRow}><Text style={styles.billLabel}>Delivery Fee</Text><Text style={pricing.deliveryFee === 0 ? styles.freeText : styles.billValue}>{pricing.deliveryFee === 0 ? 'FREE' : money(pricing.deliveryFee)}</Text></View>
+                {pricing.smallCartFee > 0 && <View style={styles.billRow}><Text style={styles.billLabel}>Small cart fee</Text><Text style={styles.billValue}>{money(pricing.smallCartFee)}</Text></View>}
+                {pricing.handlingFee > 0 && <View style={styles.billRow}><Text style={styles.billLabel}>Handling fee</Text><Text style={styles.billValue}>{money(pricing.handlingFee)}</Text></View>}
+                {pricing.platformFee > 0 && <View style={styles.billRow}><Text style={styles.billLabel}>Platform fee</Text><Text style={styles.billValue}>{money(pricing.platformFee)}</Text></View>}
+                {pricing.serviceFeeTax > 0 && <View style={styles.billRow}><Text style={styles.billLabel}>Service fee GST</Text><Text style={styles.billValue}>{money(pricing.serviceFeeTax)}</Text></View>}
+                {pricing.roundingAdjustment !== 0 && <View style={styles.billRow}><Text style={styles.billLabel}>Rounding adjustment</Text><Text style={styles.billValue}>{money(pricing.roundingAdjustment)}</Text></View>}
+                <View style={styles.billDivider} />
+                <View style={styles.billRow}><Text style={styles.grandTotalLabel}>Grand total</Text><Text style={styles.grandTotalValue}>{money(pricing.grandTotal)}</Text></View>
+              </>
+            ) : <Text style={styles.pricingStatusText}>Add products to calculate your bill.</Text>}
           </View>
         </View>
 
@@ -386,7 +409,7 @@ const Cart: React.FC<CartProps> = ({
           <View style={styles.savingsHeader}>
             <Text style={styles.savingsTitle}>Delivery charge</Text>
             <View style={styles.savingsAmountBox}>
-              <Text style={styles.savingsAmount}>FREE</Text>
+              <Text style={styles.savingsAmount}>{pricing ? (pricing.deliveryFee === 0 ? 'FREE' : money(pricing.deliveryFee)) : '—'}</Text>
             </View>
           </View>
         </View>
@@ -425,12 +448,12 @@ const Cart: React.FC<CartProps> = ({
         <Pressable
           style={[
             styles.checkoutButton,
-            (cartItems.length === 0 || isCartLoading) &&
+            cartItems.length === 0 &&
               styles.checkoutButtonDisabled,
           ]}
           onPress={handleCheckout}
-          disabled={cartItems.length === 0 || isCartLoading}>
-          <Text style={styles.checkoutText}>Proceed to checkout</Text>
+          disabled={cartItems.length === 0 || pricingLoading || !pricing}>
+          <Text style={styles.checkoutText}>{pricingLoading ? 'Calculating total...' : 'Proceed to checkout'}</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -441,6 +464,9 @@ export default Cart;
 
 const styles = StyleSheet.create({
   safeArea: {flex: 1, backgroundColor: '#F3F8F2'},
+  pricingStatus: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, gap: 8},
+  pricingStatusText: {color: '#7A8C7E', fontSize: 12},
+  pricingError: {color: '#B42318', fontSize: 12, paddingVertical: 10},
   header: {
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,

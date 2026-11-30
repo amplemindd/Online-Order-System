@@ -156,7 +156,7 @@ export const CustomAlertHost: React.FC = () => {
 
 const styles = StyleSheet.create({
   overlay: {flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 28},
-  scrim: {...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(8, 25, 14, 0.66)'},
+  scrim: {...StyleSheet.absoluteFill, backgroundColor: 'rgba(8, 25, 14, 0.66)'},
   card: {width: '100%', maxWidth: 360, backgroundColor: '#FFFFFF', borderRadius: 28, overflow: 'hidden', elevation: 24},
   close: {position: 'absolute', zIndex: 5, right: 14, top: 14, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center'},
   closeText: {fontSize: 25, lineHeight: 28, color: '#24452D', fontWeight: '400'},

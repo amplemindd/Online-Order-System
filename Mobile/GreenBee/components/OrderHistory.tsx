@@ -13,7 +13,7 @@ import {
 import { WebView } from 'react-native-webview';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = 'https://online-order-system-1.onrender.com/api';
 
 interface Order {
   id: number;
@@ -98,7 +98,7 @@ const fetchRiderTracking = async (orderId: number, showLoader = false) => {
       setTrackingLoading(true);
     }
 
-    const token = await AsyncStorage.getItem('userToken');
+    const token = await AsyncStorage.getItem('greenbee_auth_token');
 
     if (!token) {
       setTrackingError('Please log in again to track your order.');
@@ -163,7 +163,7 @@ const startTracking = (orderId: number) => {
         setLoading(true);
       }
 
-      const token = await AsyncStorage.getItem('userToken');
+      const token = await AsyncStorage.getItem('greenbee_auth_token');
 
       if (!token) {
         Alert.alert('Login Required', 'Please login to view your orders.');
@@ -202,28 +202,40 @@ const startTracking = (orderId: number) => {
       setDetailsLoading(true);
       setSelectedOrder(null);
 
-      const token = await AsyncStorage.getItem('userToken');
+      const token = await AsyncStorage.getItem('greenbee_auth_token');
 
       if (!token) {
         Alert.alert('Login Required', 'Please login again.');
         return;
       }
 
+      console.log("Token exists:", !!token);
+      console.log("Order Details URL:", `${API_URL}/orders/my-orders/${orderId}`);
       const response = await fetch(
-        `${API_URL}/orders/my-orders/${orderId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/json',
-          },
-        },
-      );
+  `${API_URL}/orders/my-orders/${orderId}`,
+  {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+    },
+  }
+);
 
-      const data = await response.json();
+const responseText = await response.text();
 
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || 'Unable to load order details.');
-      }
+console.log("API STATUS:", response.status);
+console.log("API RESPONSE:", responseText);
+
+if (!response.ok) {
+  throw new Error(`API Error ${response.status}: ${responseText}`);
+}
+
+const data = JSON.parse(responseText);
+
+if (!data.success) {
+  throw new Error(data.message || "Unable to load order details.");
+}
 
       setSelectedOrder({
         order: data.order,

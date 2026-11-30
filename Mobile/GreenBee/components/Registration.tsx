@@ -100,7 +100,7 @@ interface RegistrationProps {
 
 try {
   const response = await fetch(
-    'http://localhost:5000/api/register',
+    'https://online-order-system-1.onrender.com/api/register',
     {
       method: 'POST',
       headers: {
