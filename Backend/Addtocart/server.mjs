@@ -27,7 +27,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Create uploads folder automatically
-const uploadDir = path.join(__dirname, "uploads");
+const uploadDir = process.env.UPLOAD_DIR || path.join(__dirname, "uploads");
 
 if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
@@ -91,6 +91,131 @@ const upload = multer({
         } else {
             cb(new Error("Only image files are allowed."));
         }
+    }
+});
+
+// ==========================================
+// HOMEPAGE CONTENT MANAGEMENT (ADMIN CMS)
+// ==========================================
+const toMysqlDateTime = (value) => value ? String(value).replace("T", " ").slice(0, 19) : "";
+
+// Content types: banner, offer, advertisement, text
+async function initializeHomepageContentTable() {
+    await db.query(`
+        CREATE TABLE IF NOT EXISTS homepage_content (
+            id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            content_type ENUM('banner','offer','advertisement','text') NOT NULL,
+            title VARCHAR(180) NOT NULL DEFAULT '',
+            subtitle VARCHAR(255) NULL,
+            description TEXT NULL,
+            image_path VARCHAR(500) NULL,
+            button_text VARCHAR(80) NULL,
+            target_url VARCHAR(500) NULL,
+            coupon_code VARCHAR(80) NULL,
+            discount_value VARCHAR(80) NULL,
+            starts_at DATETIME NULL,
+            ends_at DATETIME NULL,
+            sort_order INT NOT NULL DEFAULT 0,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_homepage_content_type_active (content_type, is_active, sort_order)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+}
+
+// Public customer-app endpoint: only active and currently scheduled content.
+app.get("/api/homepage-content", async (req, res) => {
+    try {
+        const [items] = await db.query(`
+            SELECT id, content_type, title, subtitle, description, image_path,
+                   button_text, target_url, coupon_code, discount_value,
+                   starts_at, ends_at, sort_order
+            FROM homepage_content
+            WHERE is_active = 1
+              AND (starts_at IS NULL OR starts_at <= NOW())
+              AND (ends_at IS NULL OR ends_at >= NOW())
+            ORDER BY content_type ASC, sort_order ASC, id DESC
+        `);
+        res.json({ success: true, items });
+    } catch (error) {
+        console.error("Public homepage content error:", error);
+        res.status(500).json({ success: false, message: "Unable to load homepage content." });
+    }
+});
+
+// Admin endpoint: list all content, including inactive and scheduled entries.
+app.get("/api/admin/homepage-content", authenticateToken, authorizeRoles("admin"), async (req, res) => {
+    try {
+        const [items] = await db.query("SELECT * FROM homepage_content ORDER BY content_type, sort_order, id DESC");
+        res.json({ success: true, items });
+    } catch (error) {
+        console.error("Admin homepage content fetch error:", error);
+        res.status(500).json({ success: false, message: "Unable to fetch homepage content." });
+    }
+});
+
+app.post("/api/admin/homepage-content", authenticateToken, authorizeRoles("admin"), upload.single("image"), async (req, res) => {
+    try {
+        const type = String(req.body.content_type || "").trim();
+        const allowedTypes = ["banner", "offer", "advertisement", "text"];
+        if (!allowedTypes.includes(type)) return res.status(400).json({ success: false, message: "Invalid content type." });
+        const title = String(req.body.title || "").trim();
+        if (!title) return res.status(400).json({ success: false, message: "Title is required." });
+        const imagePath = req.file ? `uploads/${req.file.filename}` : null;
+        const [result] = await db.execute(`
+            INSERT INTO homepage_content
+            (content_type, title, subtitle, description, image_path, button_text, target_url,
+             coupon_code, discount_value, starts_at, ends_at, sort_order, is_active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?)
+        `, [type, title, req.body.subtitle || null, req.body.description || null, imagePath,
+            req.body.button_text || null, req.body.target_url || null, req.body.coupon_code || null,
+            req.body.discount_value || null, toMysqlDateTime(req.body.starts_at), toMysqlDateTime(req.body.ends_at),
+            Number(req.body.sort_order || 0), Number(req.body.is_active ?? 1) ? 1 : 0]);
+        res.status(201).json({ success: true, message: "Homepage content created.", id: result.insertId, image_path: imagePath });
+    } catch (error) {
+        console.error("Create homepage content error:", error);
+        res.status(500).json({ success: false, message: "Unable to create homepage content." });
+    }
+});
+
+app.put("/api/admin/homepage-content/:id", authenticateToken, authorizeRoles("admin"), upload.single("image"), async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ success: false, message: "Invalid content ID." });
+        const [existing] = await db.execute("SELECT * FROM homepage_content WHERE id = ?", [id]);
+        if (!existing.length) return res.status(404).json({ success: false, message: "Content not found." });
+        const type = String(req.body.content_type || existing[0].content_type).trim();
+        if (!["banner", "offer", "advertisement", "text"].includes(type)) return res.status(400).json({ success: false, message: "Invalid content type." });
+        const title = String(req.body.title ?? existing[0].title).trim();
+        if (!title) return res.status(400).json({ success: false, message: "Title is required." });
+        const imagePath = req.file ? `uploads/${req.file.filename}` : existing[0].image_path;
+        await db.execute(`
+            UPDATE homepage_content SET content_type=?, title=?, subtitle=?, description=?, image_path=?,
+                button_text=?, target_url=?, coupon_code=?, discount_value=?,
+                starts_at=NULLIF(?, ''), ends_at=NULLIF(?, ''), sort_order=?, is_active=?
+            WHERE id=?
+        `, [type, title, req.body.subtitle ?? existing[0].subtitle, req.body.description ?? existing[0].description,
+            imagePath, req.body.button_text ?? existing[0].button_text, req.body.target_url ?? existing[0].target_url,
+            req.body.coupon_code ?? existing[0].coupon_code, req.body.discount_value ?? existing[0].discount_value,
+            toMysqlDateTime(req.body.starts_at ?? existing[0].starts_at),
+            toMysqlDateTime(req.body.ends_at ?? existing[0].ends_at),
+            Number(req.body.sort_order ?? existing[0].sort_order), Number(req.body.is_active ?? existing[0].is_active) ? 1 : 0, id]);
+        res.json({ success: true, message: "Homepage content updated.", image_path: imagePath });
+    } catch (error) {
+        console.error("Update homepage content error:", error);
+        res.status(500).json({ success: false, message: "Unable to update homepage content." });
+    }
+});
+
+app.delete("/api/admin/homepage-content/:id", authenticateToken, authorizeRoles("admin"), async (req, res) => {
+    try {
+        const [result] = await db.execute("DELETE FROM homepage_content WHERE id = ?", [req.params.id]);
+        if (!result.affectedRows) return res.status(404).json({ success: false, message: "Content not found." });
+        res.json({ success: true, message: "Homepage content deleted." });
+    } catch (error) {
+        console.error("Delete homepage content error:", error);
+        res.status(500).json({ success: false, message: "Unable to delete homepage content." });
     }
 });
 
@@ -2027,6 +2152,7 @@ async function startServer() {
     try {
         await initializeDatabase();
         await initializePricingDatabase();
+        await initializeHomepageContentTable();
 
         app.listen(PORT, "0.0.0.0", () => {
             console.log(`Server running on http://localhost:${PORT}`);
