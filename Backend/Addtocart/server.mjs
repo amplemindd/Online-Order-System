@@ -532,44 +532,32 @@ app.post(
                 : null;
 
             // Save product
-            const [result] = await db.query(
-                `INSERT INTO products
-                (
-                    category_id,
-                    category,
-                    name,
-                    price,
-                    mrp,
-                    image_path,
-                    image_2,
-                    image_3,
-                    description,
-                    stock,
-                    pricingType,
-                    good_for,
-                    top_nutrients,
-                    net_quantity,
-                    shelf_life
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                [
-                    categoryId,
-                    category.trim(),
-                    name.trim(),
-                    currentPrice,
-                    mrpPrice,
-                    coverImage,
-                    image2,
-                    image3,
-                    description || "",
-                    parsedStock,
-                    selectedPricingType,
-                    goodFor || "",
-                    topNutrients || "",
-                    netQuantity || "",
-                    shelfLife || ""
-                ]
-            );
+            
+const [result] = await db.query(
+    `INSERT INTO products
+    (
+        category_id,
+        name,
+        price,
+        mrp,
+        image_path,
+        description,
+        stock,
+        pricing_type
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+        categoryId,
+        name.trim(),
+        currentPrice,
+        mrpPrice,
+        coverImage,
+        description || "",
+        parsedStock,
+        selectedPricingType
+    ]
+);
+
 
             res.status(201).json({
                 success: true,
@@ -737,7 +725,7 @@ const image3 = files.image3?.[0]
         image_3 = ?,
         description = ?,
         stock = ?,
-        pricing_type = ?,
+        pricingType = ?,
         good_for = ?,
         top_nutrients = ?,
         net_quantity = ?,
