@@ -130,12 +130,10 @@ async function initializeHomepageContentTable() {
 app.get("/api/homepage-content", async (req, res) => {
   try {
     const [items] = await db.query(`
-            SELECT id, content_type, title, subtitle, description, image_path,
-                   button_text, target_url, coupon_code, discount_value,
-                   starts_at, ends_at, sort_order
+            SELECT id, content_type, image_path, target_url, ends_at, sort_order
             FROM homepage_content
             WHERE is_active = 1
-              AND (starts_at IS NULL OR starts_at <= NOW())
+              AND content_type IN ('banner', 'offer', 'advertisement')
               AND (ends_at IS NULL OR ends_at >= NOW())
             ORDER BY content_type ASC, sort_order ASC, id DESC
         `);
@@ -236,70 +234,68 @@ app.put(
   async (req, res) => {
     try {
       const id = Number(req.params.id);
-      if (!Number.isInteger(id) || id <= 0)
-        return res
-          .status(400)
-          .json({ success: false, message: "Invalid content ID." });
-      const [existing] = await db.execute(
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid content ID." });
+      }
+
+      const [existingRows] = await db.execute(
         "SELECT * FROM homepage_content WHERE id = ?",
         [id],
       );
-      if (!existing.length)
-        return res
-          .status(404)
-          .json({ success: false, message: "Content not found." });
-      const type = String(
-        req.body.content_type || existing[0].content_type,
-      ).trim();
-      if (!["banner", "offer", "advertisement", "text"].includes(type))
-        return res
-          .status(400)
-          .json({ success: false, message: "Invalid content type." });
-      const title = String(req.body.title ?? existing[0].title).trim();
-      if (!title)
-        return res
-          .status(400)
-          .json({ success: false, message: "Title is required." });
+      if (!existingRows.length) {
+        return res.status(404).json({ success: false, message: "Content not found." });
+      }
+
+      const existing = existingRows[0];
+      const type = String(req.body.content_type ?? existing.content_type).trim();
+      if (!["banner", "offer", "advertisement"].includes(type)) {
+        return res.status(400).json({ success: false, message: "Invalid content type." });
+      }
+
       const imagePath = req.file
         ? `uploads/${req.file.filename}`
-        : existing[0].image_path;
-      await db.execute(
-        `
-            UPDATE homepage_content SET content_type=?, title=?, subtitle=?, description=?, image_path=?,
-                button_text=?, target_url=?, coupon_code=?, discount_value=?,
-                starts_at=NULLIF(?, ''), ends_at=NULLIF(?, ''), sort_order=?, is_active=?
-            WHERE id=?
-        `,
-        [
-          type,
-          title,
-          req.body.subtitle ?? existing[0].subtitle,
-          req.body.description ?? existing[0].description,
-          imagePath,
-          req.body.button_text ?? existing[0].button_text,
-          req.body.target_url ?? existing[0].target_url,
-          req.body.coupon_code ?? existing[0].coupon_code,
-          req.body.discount_value ?? existing[0].discount_value,
-          toMysqlDateTime(req.body.starts_at ?? existing[0].starts_at),
-          toMysqlDateTime(req.body.ends_at ?? existing[0].ends_at),
-          Number(req.body.sort_order ?? existing[0].sort_order),
-          Number(req.body.is_active ?? existing[0].is_active) ? 1 : 0,
-          id,
-        ],
-      );
-      res.json({
+        : existing.image_path;
+      if (!imagePath) {
+        return res.status(400).json({ success: false, message: "Please upload an image." });
+      }
+
+      const targetUrl = req.body.target_url !== undefined
+        ? (String(req.body.target_url).trim() || null)
+        : existing.target_url;
+      const endsAt = req.body.ends_at !== undefined
+        ? toMysqlDateTime(req.body.ends_at)
+        : (existing.ends_at
+          ? new Date(existing.ends_at).toISOString().slice(0, 19).replace("T", " ")
+          : "");
+      const sortOrder = req.body.sort_order !== undefined
+        ? Number(req.body.sort_order || 0)
+        : Number(existing.sort_order || 0);
+      const isActive = req.body.is_active !== undefined
+        ? (Number(req.body.is_active) ? 1 : 0)
+        : (Number(existing.is_active) ? 1 : 0);
+
+      await db.execute(`
+        UPDATE homepage_content
+        SET content_type = ?,
+            image_path = ?,
+            target_url = ?,
+            ends_at = NULLIF(?, ''),
+            sort_order = ?,
+            is_active = ?
+        WHERE id = ?
+      `, [type, imagePath, targetUrl, endsAt, sortOrder, isActive, id]);
+
+      return res.json({
         success: true,
         message: "Homepage content updated.",
         image_path: imagePath,
       });
     } catch (error) {
       console.error("Update homepage content error:", error);
-      res
-        .status(500)
-        .json({
-          success: false,
-          message: "Unable to update homepage content.",
-        });
+      return res.status(500).json({
+        success: false,
+        message: "Unable to update homepage content.",
+      });
     }
   },
 );
