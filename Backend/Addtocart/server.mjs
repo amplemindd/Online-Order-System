@@ -1325,7 +1325,7 @@ app.post(
         });
       }
 
-      const imagePath = req.file ? `uploads/${req.file.filename}` : null;
+      const imagePath = req.file ? req.file.path : null;
 
       const [result] = await db.query(
         `INSERT INTO categories (name, description, image_path)
@@ -1409,8 +1409,8 @@ app.put(
 
       // Keep old image when no replacement image is uploaded.
       const imagePath = req.file
-        ? `uploads/${req.file.filename}`
-        : existing[0].image_path;
+  ? req.file.path
+  : existing[0].image_path;
 
       await db.query(
         `UPDATE categories
