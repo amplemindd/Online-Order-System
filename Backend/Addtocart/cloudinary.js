@@ -7,9 +7,9 @@ import multer from "multer";
 dotenv.config({ path: new URL("../.env", import.meta.url) });
 
 cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
+  cloud: process.env.CLOUDINARY_CLOUD_NAME,
+  API_key: process.env.CLOUDINARY_API_KEY,
+  API_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
 if (
