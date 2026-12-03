@@ -14,6 +14,7 @@ import orderRoutes from "./orderRoutes.js";
 import pricingRoutes from "./pricingRoutes.js";
 import { initializePricingDatabase } from "./pricingDb.js";
 import addressRoutes from "./addressRoutes.js";
+import { upload } from "./cloudinary.js";
 
 dotenv.config({ path: new URL("../.env", import.meta.url) });
 
@@ -81,19 +82,7 @@ const storage = multer.diskStorage({
   },
 });
 
-const upload = multer({
-  storage,
-  limits: {
-    fileSize: 5 * 1024 * 1024,
-  },
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) {
-      cb(null, true);
-    } else {
-      cb(new Error("Only image files are allowed."));
-    }
-  },
-});
+
 
 // ==========================================
 // HOMEPAGE CONTENT MANAGEMENT (ADMIN CMS)
@@ -745,17 +734,11 @@ app.post(
       // Get uploaded image paths
       const files = req.files || {};
 
-      const coverImage = files.image?.[0]
-        ? `uploads/${files.image[0].filename}`
-        : null;
+      const coverImage = files.image?.[0]?.path || null;
 
-      const image2 = files.image2?.[0]
-        ? `uploads/${files.image2[0].filename}`
-        : null;
+      const image2 = files.image2?.[0]?.path || null;
 
-      const image3 = files.image3?.[0]
-        ? `uploads/${files.image3[0].filename}`
-        : null;
+      const image3 = files.image3?.[0]?.path || null;
 
       // Save product
 
@@ -769,7 +752,14 @@ app.post(
         image_path,
         description,
         stock,
-        pricing_type
+        pricing_type,
+        image2, 
+        image3,
+        good_for,
+        top_nutrients,
+        net_quantity,
+        shelf_life 
+        
     )
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [
@@ -781,6 +771,13 @@ app.post(
           description || "",
           parsedStock,
           selectedPricingType,
+          image2,
+          image3,
+          good_for,
+          topNutrients,
+          netQuantity,
+          shelfLife 
+        
         ],
       );
 
@@ -924,17 +921,9 @@ app.put(
       const oldProduct = existingProducts[0];
       const files = req.files || {};
 
-      const coverImage = files.image?.[0]
-        ? `uploads/${files.image[0].filename}`
-        : oldProduct.image_path;
-
-      const image2 = files.image2?.[0]
-        ? `uploads/${files.image2[0].filename}`
-        : oldProduct.image_2;
-
-      const image3 = files.image3?.[0]
-        ? `uploads/${files.image3[0].filename}`
-        : oldProduct.image_3;
+      const coverImage = files.image?.[0]?.path || oldProduct.image_path;
+const image2 = files.image2?.[0]?.path || oldProduct.image_2;
+const image3 = files.image3?.[0]?.path || oldProduct.image_3;
 
       await db.query(
         `UPDATE products SET
