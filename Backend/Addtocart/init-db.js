@@ -99,6 +99,18 @@ async function initializeDatabase() {
       "VARCHAR(30) NOT NULL DEFAULT 'pending'"
     );
 
+    await addColumnIfMissing(
+  "orders",
+  "payment_signature",
+  "VARCHAR(255) NULL"
+);
+
+await addColumnIfMissing(
+  "orders",
+  "payment_method",
+  "VARCHAR(30) NOT NULL DEFAULT 'cod'"
+);
+
     // Order items
     await db.query(`
       CREATE TABLE IF NOT EXISTS order_items (
