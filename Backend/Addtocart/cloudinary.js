@@ -4,10 +4,7 @@ import { CloudinaryStorage } from "multer-storage-cloudinary";
 import multer from "multer";
 
 // Load environment variables before Cloudinary configuration
-// dotenv.config({ path: new URL("../.env", import.meta.url) });
-dotenv.config({
-    path: path.resolve(__dirname, "../.env")
-});
+dotenv.config();
 
 cloudinary.config({
   Cloud: process.env.Cloud,
