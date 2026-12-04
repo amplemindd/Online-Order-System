@@ -80,6 +80,11 @@ function getGoogleOAuthClient() {
     GOOGLE_CLIENT_SECRET,
     GOOGLE_REDIRECT_URI,
   } = process.env;
+  console.log("Google OAuth ENV Check:", {
+  clientId: !!process.env.GOOGLE_CLIENT_ID,
+  clientSecret: !!process.env.GOOGLE_CLIENT_SECRET,
+  redirectUri: !!process.env.GOOGLE_REDIRECT_URI,
+});
 
   if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REDIRECT_URI) {
     throw new Error("Google OAuth environment variables are missing.");
