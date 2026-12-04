@@ -1,40 +1,56 @@
-# GreenBee order confirmation email setup (Resend)
+# GreenBee order confirmation email setup
 
-The backend sends the order confirmation email through the Resend HTTPS API and attaches the existing generated PDF invoice.
+The backend now sends a confirmation email with a generated PDF invoice:
+- COD: after the order is committed to MySQL (payment remains Pending).
+- Razorpay: only after the payment signature is verified and the payment/order update is committed.
 
-## Render environment variables
+## 1. Install dependencies
 
-Set these on the backend Render service:
+Run this in the backend folder that contains `server.mjs`:
 
-```env
-RESEND_API_KEY=re_your_resend_api_key
-EMAIL_FROM=GreenBee <orders@your-verified-domain.com>
+```bash
+npm install nodemailer pdfkit
 ```
 
-Use an address on the domain that is verified in your Resend account. Do not use the old SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, or `MAIL_FROM`).
+Commit the updated `package.json` and `package-lock.json` if they are tracked by your project.
 
-## Dependencies and runtime
+## 2. Add environment variables to Render
 
-- Keep `pdfkit` installed; it is used to generate the PDF invoice.
-- This implementation uses Node.js built-in `fetch` and does not require Nodemailer or an SMTP connection.
-- Use Node.js 18 or newer (Render's current Node runtimes satisfy this).
+Add these variables to the backend Render service:
 
-If `nodemailer` was only used by the previous email implementation and is not used elsewhere, it can be removed from dependencies later. It is not necessary to remove it for this change.
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=your-sender-email@gmail.com
+SMTP_PASS=your-16-character-google-app-password
+MAIL_FROM=GreenBee <your-sender-email@gmail.com>
+```
 
-## Deploy
+For a company-domain mailbox, use the SMTP host, port, security mode, username and password provided by that email host instead. Do not use a normal Gmail password. For Gmail, enable 2-Step Verification and create an App Password. Keep the app password private and only in Render environment variables.
 
-Commit and push the updated `emailService.js` and this setup file, then redeploy the backend on Render.
+`MAIL_FROM` should be an address that the SMTP account is authorized to send as.
 
-## Test
+## 3. Deploy
 
-1. Confirm the domain status is **Verified** in Resend.
-2. Confirm `RESEND_API_KEY` and `EMAIL_FROM` are present in Render.
-3. Place a COD test order using an email address you can access.
-4. Confirm the order confirmation email arrives with `GreenBee_Invoice_GB<orderId>.pdf` attached.
-5. Complete a Razorpay test payment and confirm the email is sent only after backend payment verification.
+Commit and push:
+- `orderRoutes.js`
+- `emailService.js`
+- `EMAIL_SETUP.md`
+- updated `package.json` and `package-lock.json`
 
-The existing order route call sites are unchanged:
-- COD: email is attempted after order creation.
-- Razorpay: email is attempted after successful payment verification.
+Then deploy the backend.
 
-Email failures are logged and do not cancel an already-created order or verified payment.
+## 4. Test
+
+1. Place a COD order using a real test customer email. The email should show payment status Pending.
+2. Complete a Razorpay test payment. The email should be sent only after backend verification succeeds.
+3. Check the recipient inbox and Spam folder for `GreenBee order confirmation – GB<orderId>` and the attached PDF.
+
+## Notes
+
+- Email sending is deliberately non-blocking for order correctness: an SMTP failure is logged but does not cancel an already-placed order or verified payment.
+- Customer email comes from the validated checkout `customer.email` stored in MySQL.
+- This code does not send an email when a Razorpay order is merely created or when payment verification fails.
+- The existing order and pricing tables are used; no database migration is required for this feature.
+- This creates an order invoice/receipt from the pricing snapshot. Add company GSTIN/legal invoice details if you need a statutory GST tax invoice.
