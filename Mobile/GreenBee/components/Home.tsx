@@ -40,6 +40,7 @@ import Ourteam from './Ourteam';
 import NotFound from './NotFound';
 import OrderHistory from './OrderHistory';
 import ProductDetails from './ProductDetails';
+import HomeOrderTracking from './HomeOrderTracking';
 
 const API_BASE = "https://online-order-system-1.onrender.com/api";
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -885,6 +886,11 @@ if (pageNavigation[item]) {
         visible={categoryOpen}
         onClose={() => setCategoryOpen(false)}
       />
+
+{!selectedProduct && user && (
+  <HomeOrderTracking userId={user.id} />
+)}
+
 
       {/* Fixed bottom navigation */}
       {!selectedProduct && <View

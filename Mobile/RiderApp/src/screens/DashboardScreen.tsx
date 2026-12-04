@@ -9,6 +9,7 @@ import React, { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiRequest } from '../services/api';
 import { RiderOrder } from '../types/order';
+import AnimatedPopup from '../components/AnimatedPopup';
 import {
   View,
   Text,
@@ -40,6 +41,8 @@ const DashboardScreen = () => {
   const [riderName, setRiderName] = useState('Rider');
   const [totalOrders, setTotalOrders] = useState(0);
   const [totalEarnings, setTotalEarnings] = useState(0);
+  const [showAvailabilityPopup, setShowAvailabilityPopup] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
 const fetchAvailableOrders = async () => {
   try {
@@ -144,11 +147,9 @@ const handleToggleOnline = async (value: boolean) => {
 
     await fetchAvailableOrders();
 
-    Alert.alert(
-      'Availability updated',
-      value ? 'You are now online.' : 'You are now offline.',
-    );
-  } catch (error: any) {
+    setShowAvailabilityPopup(true);
+
+      } catch (error: any) {
     Alert.alert(
       'Update failed',
       error.message || 'Unable to update availability.',
@@ -235,6 +236,30 @@ useEffect(() => {
     return <EarningsScreen onBack={() => setShowEarnings(false)} />;
   }
 
+const fetchUnreadNotifications = async () => {
+  try {
+    const token = await AsyncStorage.getItem('riderToken');
+    if (!token) return;
+
+    const response = await apiRequest(
+      '/rider/notifications/unread-count',
+      {},
+      token,
+    );
+
+    setUnreadCount(Number(response.unreadCount || 0));
+  } catch (error) {
+    console.log('Unread notification count error:', error);
+  }
+};
+
+useEffect(() => {
+  fetchUnreadNotifications();
+
+  const interval = setInterval(fetchUnreadNotifications, 15000);
+
+  return () => clearInterval(interval);
+}, []);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -251,10 +276,20 @@ useEffect(() => {
               <Lucide name="settings" size={25} color="#FFFFFF" />
             </TouchableOpacity>
             <View style={styles.headerRight}>
-              {/* <Lucide name="bell" size={23} color="#FFFFFF" /> */}
-              <TouchableOpacity onPress={() => setShowNewOrder(true)}>
-                <Lucide name="bell" size={23} color="#FFFFFF" />
-              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Notifications')}
+                style={{ position: 'relative', padding: 4 }}
+              >
+              <Lucide name="bell" size={23} color="#FFFFFF" />
+
+              {unreadCount > 0 && (
+              <View style={styles.notificationBadge}>
+               <Text style={styles.notificationBadgeText}>
+                 {unreadCount > 99 ? '99+' : unreadCount}
+               </Text>
+              </View>
+             )}
+            </TouchableOpacity>
               <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
                 <Lucide name="user-round" size={23} color="#FFFFFF" />
               </TouchableOpacity>
@@ -402,6 +437,20 @@ useEffect(() => {
           <Text style={styles.navText}>Profile</Text>
         </TouchableOpacity>
       </View>
+
+<AnimatedPopup
+  visible={showAvailabilityPopup}
+  type="success"
+  title={isOnline ? "You're Online!" : "You're Offline!"}
+  message={
+    isOnline
+      ? 'You are now available to receive new delivery orders.'
+      : 'You are now offline and will not receive new orders.'
+  }
+  confirmText="Got it"
+  onClose={() => setShowAvailabilityPopup(false)}
+/>
+
     </SafeAreaView>
   );
 };
@@ -478,6 +527,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     elevation: 3,
   },
+
+notificationBadge: {
+  position: 'absolute',
+  top: -5,
+  right: -7,
+  backgroundColor: '#FF3B30',
+  minWidth: 17,
+  height: 17,
+  borderRadius: 9,
+  alignItems: 'center',
+  justifyContent: 'center',
+  paddingHorizontal: 3,
+},
+notificationBadgeText: {
+  color: '#FFFFFF',
+  fontSize: 10,
+  fontWeight: 'bold',
+},
 
   onlineLeft: {
     flexDirection: 'row',

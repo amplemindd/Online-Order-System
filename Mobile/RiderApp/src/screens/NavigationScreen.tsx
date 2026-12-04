@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { RiderOrder } from '../types/order';
+import React, {useEffect, useState} from 'react';
+import {RiderOrder} from '../types/order';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { apiRequest } from '../services/api';
+import {apiRequest} from '../services/api';
 import {
   startLocationTracking,
   stopLocationTracking,
@@ -16,7 +16,8 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import AnimatedPopup from '../components/AnimatedPopup';
 
 interface NavigationScreenProps {
   order: RiderOrder;
@@ -31,78 +32,81 @@ const NavigationScreen: React.FC<NavigationScreenProps> = ({
   onArrived,
   onPickupConfirmed,
 }) => {
-const [navigationStage, setNavigationStage] = useState<'pickup' | 'delivery'>(
-  order.rider_status === 'picked_up' ? 'delivery' : 'pickup',
-);
-  
-const [isUpdating, setIsUpdating] = useState(false);
+  const [navigationStage, setNavigationStage] = useState<'pickup' | 'delivery'>(
+    order.rider_status === 'picked_up' ? 'delivery' : 'pickup',
+  );
 
-useEffect(() => {
-  let isActive = true;
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [showConfirmPopup, setShowConfirmPopup] = useState(false);
+  const [showSuccessPopup, setShowSuccessPopup] = useState(false);
 
-  const beginTracking = async () => {
+  useEffect(() => {
+    let isActive = true;
+
+    const beginTracking = async () => {
+      try {
+        const token = await AsyncStorage.getItem('riderToken');
+
+        if (!token || !isActive) {
+          return;
+        }
+
+        await startLocationTracking(token, message => {
+          if (isActive) {
+            console.warn('Location tracking:', message);
+          }
+        });
+      } catch (error: any) {
+        console.error('Unable to initialize GPS:', error.message);
+      }
+    };
+
+    beginTracking();
+
+    return () => {
+      isActive = false;
+      stopLocationTracking();
+    };
+  }, [order.id]);
+
+  const handleConfirmPickup = async () => {
     try {
+      setIsUpdating(true);
+
       const token = await AsyncStorage.getItem('riderToken');
 
-      if (!token || !isActive) {
-        return;
+      if (!token) {
+        throw new Error('Please log in again.');
       }
 
-      await startLocationTracking(token, message => {
-        if (isActive) {
-          console.warn('Location tracking:', message);
-        }
-      });
+      const response = await apiRequest(
+        `/rider/orders/${order.id}/pickup`,
+        {
+          method: 'PUT',
+        },
+        token,
+      );
+
+      if (!response.success) {
+        throw new Error(response.message || 'Unable to confirm pickup.');
+      }
+
+      setNavigationStage('delivery');
+      setShowSuccessPopup(true);
     } catch (error: any) {
-      console.error('Unable to initialize GPS:', error.message);
+      Alert.alert(
+        'Pickup Failed',
+        error.message || 'Unable to update order status.',
+      );
+    } finally {
+      setIsUpdating(false);
     }
   };
 
-  beginTracking();
-
-  return () => {
-    isActive = false;
-    stopLocationTracking();
-  };
-}, [order.id]);
-
-
-const handleConfirmPickup = async () => {
-  try {
-    setIsUpdating(true);
-
-    const token = await AsyncStorage.getItem('riderToken');
-
-    if (!token) {
-      throw new Error('Please log in again.');
-    }
-
-    const response = await apiRequest(
-      `/rider/orders/${order.id}/pickup`,
-      {
-        method: 'PUT',
-      },
-      token,
-    );
-
-    if (!response.success) {
-      throw new Error(response.message || 'Unable to confirm pickup.');
-    }
-
-    setNavigationStage('delivery');
+  const handlePickupSuccessClose = () => {
+    setShowSuccessPopup(false);
     onPickupConfirmed?.();
-    Alert.alert('Pickup Confirmed', 'Order collected successfully.');
-
-  } catch (error: any) {
-    Alert.alert(
-      'Pickup Failed',
-      error.message || 'Unable to update order status.',
-    );
-  } finally {
-    setIsUpdating(false);
-  }
-};
-
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -133,10 +137,9 @@ const handleConfirmPickup = async () => {
       </View>
 
       <ScrollView
-        style={{ flex: 1 }}
+        style={{flex: 1}}
         contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
+        showsVerticalScrollIndicator={false}>
         <View style={styles.mapContainer}>
           <Text style={styles.mapEmoji}>🗺️</Text>
           <Text style={styles.mapTitle}>Live Navigation</Text>
@@ -151,6 +154,7 @@ const handleConfirmPickup = async () => {
             </Text>
           </View>
         </View>
+
         <View style={styles.tripInfoCard}>
           <View style={styles.tripInfoItem}>
             <Text style={styles.tripInfoLabel}>DISTANCE</Text>
@@ -164,6 +168,7 @@ const handleConfirmPickup = async () => {
             <Text style={styles.tripInfoValue}>12 mins</Text>
           </View>
         </View>
+
         <View style={styles.locationCard}>
           <View style={styles.locationHeader}>
             <Text style={styles.pickupIcon}>📍</Text>
@@ -186,7 +191,6 @@ const handleConfirmPickup = async () => {
           </View>
         </View>
 
-        {/* Delivery Location */}
         <View style={styles.locationCard}>
           <View style={styles.locationHeader}>
             <Text style={styles.pickupIcon}>🏠</Text>
@@ -194,16 +198,19 @@ const handleConfirmPickup = async () => {
             <View style={styles.locationDetails}>
               <Text style={styles.deliveryType}>DELIVERY LOCATION</Text>
               <Text style={styles.locationName}>{order.customer_name}</Text>
-<Text style={styles.locationAddress}>
-  {order.address}
-  {order.apartment ? `, ${order.apartment}` : ''}
-</Text>
-<Text style={styles.locationAddress}>
-  {order.city}, {order.state} - {order.postal_code}
-</Text>
-<Text style={styles.locationAddress}>
-  Phone: {order.customer_phone}
-</Text>
+
+              <Text style={styles.locationAddress}>
+                {order.address}
+                {order.apartment ? `, ${order.apartment}` : ''}
+              </Text>
+
+              <Text style={styles.locationAddress}>
+                {order.city}, {order.state} - {order.postal_code}
+              </Text>
+
+              <Text style={styles.locationAddress}>
+                Phone: {order.customer_phone}
+              </Text>
             </View>
           </View>
 
@@ -231,38 +238,55 @@ const handleConfirmPickup = async () => {
                 destination,
               )}`,
             );
-          }}
-        >
-          <Text style={styles.navigateButtonText}>↗ Start Navigation</Text>
+          }}>
+          <Text style={styles.navigateButtonText}>➤ Start Navigation</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.arrivedButton}
+          style={[
+            styles.arrivedButton,
+            isUpdating && styles.disabledButton,
+          ]}
+          disabled={isUpdating}
           onPress={() => {
             if (navigationStage === 'pickup') {
-              Alert.alert(
-                'Confirm Pickup',
-                'Have you collected the order from Green Fresh Store?',
-                [
-                  { text: 'Not Yet', style: 'cancel' },
-                  {
-                    text: 'Yes, Collected',
-                    onPress: handleConfirmPickup,
-                  },
-                ],
-              );
+              setShowConfirmPopup(true);
             } else {
               onArrived?.();
             }
-          }}
-        >
+          }}>
           <Text style={styles.arrivedButtonText}>
-            {navigationStage === 'pickup'
-              ? "I've Arrived at Store"
-              : "I've Arrived at Customer"}
+            {isUpdating
+              ? 'Please wait...'
+              : navigationStage === 'pickup'
+                ? "I've Arrived at Store"
+                : "I've Arrived at Customer"}
           </Text>
         </TouchableOpacity>
       </View>
+
+      <AnimatedPopup
+        visible={showConfirmPopup}
+        type="confirm"
+        title="Confirm Pickup?"
+        message="Have you collected the order from Green Fresh Store?"
+        confirmText="Yes, Collected"
+        cancelText="Not Yet"
+        onConfirm={() => {
+          setShowConfirmPopup(false);
+          handleConfirmPickup();
+        }}
+        onClose={() => setShowConfirmPopup(false)}
+      />
+
+      <AnimatedPopup
+        visible={showSuccessPopup}
+        type="success"
+        title="Pickup Confirmed!"
+        message="Order collected successfully. You can now proceed to the customer."
+        confirmText="Continue"
+        onClose={handlePickupSuccessClose}
+      />
     </SafeAreaView>
   );
 };
@@ -317,10 +341,7 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
   content: {
-    // flex: 1,
-    // justifyContent: 'center',
-    // alignItems: 'center',
-  paddingBottom: 15,
+    paddingBottom: 15,
   },
   placeholder: {
     fontSize: 18,
@@ -457,6 +478,9 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 10,
     alignItems: 'center',
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
   navigateButton: {
     backgroundColor: '#E8F5E9',

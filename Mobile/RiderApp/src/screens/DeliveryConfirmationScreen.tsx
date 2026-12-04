@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { apiRequest } from '../services/api';
-import { RiderOrder } from '../types/order';
+import {apiRequest} from '../services/api';
+import {RiderOrder} from '../types/order';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
   Alert,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import AnimatedPopup from '../components/AnimatedPopup';
 
 interface DeliveryConfirmationScreenProps {
   order: RiderOrder;
@@ -21,49 +22,47 @@ interface DeliveryConfirmationScreenProps {
 const DeliveryConfirmationScreen: React.FC<
   DeliveryConfirmationScreenProps
 > = ({order, onBack, onConfirm}) => {
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [showConfirmPopup, setShowConfirmPopup] = useState(false);
+  const [showSuccessPopup, setShowSuccessPopup] = useState(false);
 
+  const handleConfirmDelivery = async () => {
+    try {
+      setIsConfirming(true);
 
-const [isConfirming, setIsConfirming] = useState(false);
+      const token = await AsyncStorage.getItem('riderToken');
 
-const handleConfirmDelivery = async () => {
-  try {
-    setIsConfirming(true);
+      if (!token) {
+        throw new Error('Please log in again.');
+      }
 
-    const token = await AsyncStorage.getItem('riderToken');
+      const response = await apiRequest(
+        `/rider/orders/${order.id}/deliver`,
+        {
+          method: 'PUT',
+        },
+        token,
+      );
 
-    if (!token) {
-      throw new Error('Please log in again.');
+      if (!response.success) {
+        throw new Error(response.message || 'Unable to confirm delivery.');
+      }
+
+      setShowSuccessPopup(true);
+    } catch (error: any) {
+      Alert.alert(
+        'Delivery Failed',
+        error.message || 'Unable to update order status.',
+      );
+    } finally {
+      setIsConfirming(false);
     }
+  };
 
-    const response = await apiRequest(
-      `/rider/orders/${order.id}/deliver`,
-      {
-        method: 'PUT',
-      },
-      token,
-    );
-
-    if (!response.success) {
-      throw new Error(response.message || 'Unable to confirm delivery.');
-    }
-
-    Alert.alert(
-      'Delivery Successful',
-      'The order has been marked as delivered.',
-    );
-
+  const handleSuccessClose = () => {
+    setShowSuccessPopup(false);
     onConfirm?.();
-
-  } catch (error: any) {
-    Alert.alert(
-      'Delivery Failed',
-      error.message || 'Unable to update order status.',
-    );
-  } finally {
-    setIsConfirming(false);
-  }
-};
-
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -79,76 +78,86 @@ const handleConfirmDelivery = async () => {
 
       <View style={styles.content}>
         <View style={styles.successIconContainer}>
-            <Text style={styles.successIcon}>✓</Text>
+          <Text style={styles.successIcon}>✓</Text>
         </View>
 
-            <Text style={styles.successTitle}>Order Delivered!</Text>
+        <Text style={styles.successTitle}>Order Delivered!</Text>
 
-            <Text style={styles.successSubtitle}>
-                Great job! You have successfully delivered the order.
-            </Text>
+        <Text style={styles.successSubtitle}>
+          Great job! You have successfully delivered the order.
+        </Text>
 
         <View style={styles.successBadge}>
-            <Text style={styles.successBadgeText}>
-                DELIVERY COMPLETED
-            </Text>
+          <Text style={styles.successBadgeText}>
+            DELIVERY COMPLETED
+          </Text>
         </View>
 
         <View style={styles.deliveryCard}>
-            <Text style={styles.deliveryCardTitle}>Delivery Summary</Text>
+          <Text style={styles.deliveryCardTitle}>Delivery Summary</Text>
 
-            <View style={styles.deliveryRow}>
-  <Text style={styles.deliveryLabel}>Order ID</Text>
-  <Text style={styles.deliveryValue}>#{order.id}</Text>
-</View>
+          <View style={styles.deliveryRow}>
+            <Text style={styles.deliveryLabel}>Order ID</Text>
+            <Text style={styles.deliveryValue}>#{order.id}</Text>
+          </View>
 
-<View style={styles.deliveryRow}>
-  <Text style={styles.deliveryLabel}>Customer</Text>
-  <Text style={styles.deliveryValue}>{order.customer_name}</Text>
-</View>
+          <View style={styles.deliveryRow}>
+            <Text style={styles.deliveryLabel}>Customer</Text>
+            <Text style={styles.deliveryValue}>{order.customer_name}</Text>
+          </View>
 
-<View style={styles.deliveryRow}>
-  <Text style={styles.deliveryLabel}>Delivery Address</Text>
-  <Text style={styles.deliveryValue}>
-    {order.address}, {order.city}, {order.state} - {order.postal_code}
-  </Text>
-</View>
+          <View style={styles.deliveryRow}>
+            <Text style={styles.deliveryLabel}>Delivery Address</Text>
+            <Text style={styles.deliveryValue}>
+              {order.address}, {order.city}, {order.state} - {order.postal_code}
+            </Text>
+          </View>
 
-<View style={styles.deliveryRow}>
-  <Text style={styles.deliveryLabel}>Order Total</Text>
-  <Text style={styles.earningsValue}>
-    ₹{Number(order.total_amount).toFixed(2)}
-  </Text>
-</View>
-
+          <View style={styles.deliveryRow}>
+            <Text style={styles.deliveryLabel}>Order Total</Text>
+            <Text style={styles.earningsValue}>
+              ₹{Number(order.total_amount).toFixed(2)}
+            </Text>
+          </View>
         </View>
-
-     </View>
+      </View>
 
       <View style={styles.bottomContainer}>
         <TouchableOpacity
-        style={styles.confirmButton}
-        onPress={() => {
-            Alert.alert(
-                'Confirm Delivery',
-                'Are you sure you have successfully delivered this order?',
-                [
-                    {
-                        text: 'Cancel',
-                        style: 'cancel',
-                    },
-                    {
-                        text: 'Yes, Delivered',
-                        onPress: handleConfirmDelivery,
-                    },
-                ],
-            );
-        }}>
+          style={[
+            styles.confirmButton,
+            isConfirming && styles.disabledButton,
+          ]}
+          disabled={isConfirming}
+          onPress={() => setShowConfirmPopup(true)}>
           <Text style={styles.confirmButtonText}>
-            Confirm Delivery
+            {isConfirming ? 'Please wait...' : 'Confirm Delivery'}
           </Text>
         </TouchableOpacity>
       </View>
+
+      <AnimatedPopup
+        visible={showConfirmPopup}
+        type="confirm"
+        title="Confirm Delivery?"
+        message="Are you sure you have successfully delivered this order?"
+        confirmText="Yes, Delivered"
+        cancelText="Not Yet"
+        onConfirm={() => {
+          setShowConfirmPopup(false);
+          handleConfirmDelivery();
+        }}
+        onClose={() => setShowConfirmPopup(false)}
+      />
+
+      <AnimatedPopup
+        visible={showSuccessPopup}
+        type="success"
+        title="Delivery Successful!"
+        message="The order has been marked as delivered."
+        confirmText="Continue"
+        onClose={handleSuccessClose}
+      />
     </SafeAreaView>
   );
 };
@@ -182,84 +191,84 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   successIconContainer: {
-  width: 100,
-  height: 100,
-  borderRadius: 50,
-  backgroundColor: '#E1F5E6',
-  justifyContent: 'center',
-  alignItems: 'center',
-  marginBottom: 20,
-  borderWidth: 3,
-  borderColor: '#A5D6AE',
-},
-successIcon: {
-  fontSize: 55,
-  color: '#16834A',
-  fontWeight: 'bold',
-},
-successTitle: {
-  fontSize: 25,
-  fontWeight: 'bold',
-  color: '#222222',
-  marginBottom: 10,
-},
-successSubtitle: {
-  fontSize: 14,
-  color: '#777777',
-  textAlign: 'center',
-  paddingHorizontal: 30,
-  lineHeight: 21,
-},
-successBadge: {
-  backgroundColor: '#E8F5E9',
-  paddingHorizontal: 18,
-  paddingVertical: 9,
-  borderRadius: 20,
-  marginTop: 22,
-},
-successBadgeText: {
-  color: '#16834A',
-  fontSize: 11,
-  fontWeight: 'bold',
-  letterSpacing: 1,
-},
-deliveryCard: {
-  width: '90%',
-  backgroundColor: '#FFFFFF',
-  padding: 18,
-  borderRadius: 12,
-  marginTop: 30,
-  elevation: 2,
-},
-deliveryCardTitle: {
-  fontSize: 16,
-  fontWeight: 'bold',
-  color: '#222222',
-  marginBottom: 15,
-},
-deliveryRow: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  marginVertical: 9,
-},
-deliveryLabel: {
-  fontSize: 12,
-  color: '#888888',
-  flex: 1,
-},
-deliveryValue: {
-  fontSize: 12,
-  color: '#333333',
-  fontWeight: '600',
-  flex: 1,
-  textAlign: 'right',
-},
-earningsValue: {
-  fontSize: 15,
-  color: '#16834A',
-  fontWeight: 'bold',
-},
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: '#E1F5E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
+    borderWidth: 3,
+    borderColor: '#A5D6AE',
+  },
+  successIcon: {
+    fontSize: 55,
+    color: '#16834A',
+    fontWeight: 'bold',
+  },
+  successTitle: {
+    fontSize: 25,
+    fontWeight: 'bold',
+    color: '#222222',
+    marginBottom: 10,
+  },
+  successSubtitle: {
+    fontSize: 14,
+    color: '#777777',
+    textAlign: 'center',
+    paddingHorizontal: 30,
+    lineHeight: 21,
+  },
+  successBadge: {
+    backgroundColor: '#E8F5E9',
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: 20,
+    marginTop: 22,
+  },
+  successBadgeText: {
+    color: '#16834A',
+    fontSize: 11,
+    fontWeight: 'bold',
+    letterSpacing: 1,
+  },
+  deliveryCard: {
+    width: '90%',
+    backgroundColor: '#FFFFFF',
+    padding: 18,
+    borderRadius: 12,
+    marginTop: 30,
+    elevation: 2,
+  },
+  deliveryCardTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#222222',
+    marginBottom: 15,
+  },
+  deliveryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: 9,
+  },
+  deliveryLabel: {
+    fontSize: 12,
+    color: '#888888',
+    flex: 1,
+  },
+  deliveryValue: {
+    fontSize: 12,
+    color: '#333333',
+    fontWeight: '600',
+    flex: 1,
+    textAlign: 'right',
+  },
+  earningsValue: {
+    fontSize: 15,
+    color: '#16834A',
+    fontWeight: 'bold',
+  },
   placeholder: {
     fontSize: 18,
     color: '#777777',
@@ -273,6 +282,9 @@ earningsValue: {
     padding: 16,
     borderRadius: 10,
     alignItems: 'center',
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
   confirmButtonText: {
     color: '#FFFFFF',
