@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import { google } from "googleapis";
 import PDFDocument from "pdfkit";
 import db from "./db.js";
 
@@ -111,15 +111,27 @@ function createInvoicePdf(order, items, pricing) {
   });
 }
 
+
 export async function sendOrderConfirmationEmail(orderId) {
-  const required = ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "MAIL_FROM"];
+  const required = [
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "GOOGLE_REDIRECT_URI",
+    "GOOGLE_REFRESH_TOKEN",
+    "GOOGLE_SENDER_EMAIL",
+  ];
+
   const missing = required.filter((key) => !process.env[key]);
+
   if (missing.length) {
-    console.warn(`Order email skipped for #${orderId}; missing environment variables: ${missing.join(", ")}`);
+    console.warn(
+      `Order email skipped for #${orderId}; missing variables: ${missing.join(", ")}`
+    );
     return { sent: false, reason: "email_not_configured" };
   }
 
   try {
+    // Fetch order details
     const [[order]] = await db.execute(
       `SELECT id, customer_name, customer_email, customer_phone, total_amount,
               status, payment_status, payment_method, currency, created_at,
@@ -127,11 +139,13 @@ export async function sendOrderConfirmationEmail(orderId) {
        FROM orders WHERE id = ?`,
       [orderId]
     );
+
     if (!order?.customer_email) {
-      console.warn(`Order email skipped for #${orderId}; customer email is missing.`);
+      console.warn(`Customer email missing for order #${orderId}`);
       return { sent: false, reason: "customer_email_missing" };
     }
 
+    // Fetch order items
     const [items] = await db.execute(
       `SELECT COALESCE(product_name, 'Product') AS product_name,
               quantity, price, subtotal, product_size, product_color
@@ -139,65 +153,154 @@ export async function sendOrderConfirmationEmail(orderId) {
       [orderId]
     );
 
+    // Fetch pricing breakdown
     const [[snapshot]] = await db.execute(
       "SELECT breakdown FROM order_pricing_snapshots WHERE order_id = ?",
       [orderId]
     );
+
     let pricing = snapshot?.breakdown || null;
+
     if (typeof pricing === "string") {
-      try { pricing = JSON.parse(pricing); } catch { pricing = null; }
+      try {
+        pricing = JSON.parse(pricing);
+      } catch {
+        pricing = null;
+      }
     }
 
+    // Generate existing PDF invoice
     const pdf = await createInvoicePdf(order, items, pricing);
-    const port = Number(process.env.SMTP_PORT || 587);
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port,
-      secure: String(process.env.SMTP_SECURE || (port === 465)).toLowerCase() === "true",
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-    });
 
     const orderCode = `GB${order.id}`;
-    await transporter.sendMail({
-      from: process.env.MAIL_FROM,
-      to: order.customer_email,
-      subject: `GreenBee order confirmation – ${orderCode}`,
-      text: [
-        `Hello ${order.customer_name || "Customer"},`,
-        "",
-        "Thank you for shopping with GreenBee. Your order has been received.",
-        `Order ID: ${orderCode}`,
-        `Order total: ${money(order.total_amount)}`,
-        `Payment method: ${String(order.payment_method || "").toUpperCase()}`,
-        `Payment status: ${String(order.payment_status || "pending").toUpperCase()}`,
-        "",
-        "Your order invoice is attached as a PDF.",
-        "Thank you for choosing GreenBee!",
-      ].join("\n"),
-      html: `
-        <div style="font-family:Arial,sans-serif;color:#222;max-width:600px">
-          <h2 style="color:#218838">GreenBee</h2>
-          <h3>Your order has been received!</h3>
-          <p>Hello ${escapeHtml(order.customer_name || "Customer")}, thank you for shopping with GreenBee.</p>
-          <p><strong>Order ID:</strong> ${orderCode}<br>
+
+    const subject = `GreenBee Order Confirmation - ${orderCode}`;
+
+    const text = [
+      `Hello ${order.customer_name || "Customer"},`,
+      "",
+      "Thank you for shopping with GreenBee. Your order has been received.",
+      `Order ID: ${orderCode}`,
+      `Order total: ${money(order.total_amount)}`,
+      `Payment method: ${String(order.payment_method || "").toUpperCase()}`,
+      `Payment status: ${String(order.payment_status || "pending").toUpperCase()}`,
+      "",
+      "Your order invoice is attached as a PDF.",
+      "Thank you for choosing GreenBee!",
+    ].join("\n");
+
+    const html = `
+      <div style="font-family:Arial,sans-serif;color:#222;max-width:600px">
+        <h2 style="color:#218838">GreenBee</h2>
+        <h3>Your order has been received!</h3>
+        <p>Hello ${escapeHtml(order.customer_name || "Customer")},
+        thank you for shopping with GreenBee.</p>
+        <p>
+          <strong>Order ID:</strong> ${orderCode}<br>
           <strong>Total:</strong> ${money(order.total_amount)}<br>
-          <strong>Payment method:</strong> ${escapeHtml(String(order.payment_method || "").toUpperCase())}<br>
-          <strong>Payment status:</strong> ${escapeHtml(String(order.payment_status || "pending").toUpperCase())}</p>
-          <p>Your order invoice is attached as a PDF.</p>
-          <p>Thank you for choosing GreenBee! 💚</p>
-        </div>`,
-      attachments: [{
-        filename: `GreenBee_Invoice_${orderCode}.pdf`,
-        content: pdf,
-        contentType: "application/pdf",
-      }],
+          <strong>Payment method:</strong>
+          ${escapeHtml(String(order.payment_method || "").toUpperCase())}<br>
+          <strong>Payment status:</strong>
+          ${escapeHtml(String(order.payment_status || "pending").toUpperCase())}
+        </p>
+        <p>Your order invoice is attached as a PDF.</p>
+        <p>Thank you for choosing GreenBee! 💚</p>
+      </div>
+    `;
+
+    // Gmail API OAuth authentication
+    const oauth2Client = new google.auth.OAuth2(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET,
+      process.env.GOOGLE_REDIRECT_URI
+    );
+
+    oauth2Client.setCredentials({
+      refresh_token: process.env.GOOGLE_REFRESH_TOKEN,
     });
 
-    console.log(`Order confirmation email sent for #${orderId} to ${order.customer_email}`);
+    const gmail = google.gmail({
+      version: "v1",
+      auth: oauth2Client,
+    });
+
+    // Create email MIME boundaries
+    const mixedBoundary = `mixed_${Date.now()}`;
+    const altBoundary = `alt_${Date.now()}`;
+
+    const encodeBase64 = (value) =>
+      Buffer.from(value, "utf8").toString("base64");
+
+    const wrapBase64 = (value) =>
+      value.match(/.{1,76}/g)?.join("\r\n") || "";
+
+    const encodedText = wrapBase64(encodeBase64(text));
+    const encodedHtml = wrapBase64(encodeBase64(html));
+    const encodedPdf = wrapBase64(pdf.toString("base64"));
+
+    const emailLines = [
+      `From: GreenBee <${process.env.GOOGLE_SENDER_EMAIL}>`,
+      `To: ${order.customer_email}`,
+      `Subject: ${subject}`,
+      "MIME-Version: 1.0",
+      `Content-Type: multipart/mixed; boundary="${mixedBoundary}"`,
+      "",
+      `--${mixedBoundary}`,
+      `Content-Type: multipart/alternative; boundary="${altBoundary}"`,
+      "",
+      `--${altBoundary}`,
+      'Content-Type: text/plain; charset="UTF-8"',
+      "Content-Transfer-Encoding: base64",
+      "",
+      encodedText,
+      "",
+      `--${altBoundary}`,
+      'Content-Type: text/html; charset="UTF-8"',
+      "Content-Transfer-Encoding: base64",
+      "",
+      encodedHtml,
+      "",
+      `--${altBoundary}--`,
+      "",
+      `--${mixedBoundary}`,
+      `Content-Type: application/pdf; name="GreenBee_Invoice_${orderCode}.pdf"`,
+      "Content-Transfer-Encoding: base64",
+      `Content-Disposition: attachment; filename="GreenBee_Invoice_${orderCode}.pdf"`,
+      "",
+      encodedPdf,
+      "",
+      `--${mixedBoundary}--`,
+    ];
+
+    const rawEmail = emailLines.join("\r\n");
+
+    const encodedEmail = Buffer.from(rawEmail)
+      .toString("base64")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+
+    // Send email through Gmail API
+    await gmail.users.messages.send({
+      userId: "me",
+      requestBody: {
+        raw: encodedEmail,
+      },
+    });
+
+    console.log(
+      `Order confirmation email sent for #${orderId} to ${order.customer_email}`
+    );
+
     return { sent: true };
+
   } catch (error) {
-    // Email failure must never undo a successfully placed order or verified payment.
-    console.error(`Order confirmation email failed for #${orderId}:`, error.message);
+    // Email failure must never cancel a successful order or payment.
+    console.error(
+      `Order confirmation email failed for #${orderId}:`,
+      error.message
+    );
+
     return { sent: false, reason: "send_failed" };
   }
 }
