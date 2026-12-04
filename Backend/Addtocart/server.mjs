@@ -70,6 +70,100 @@ app.use("/api", orderRoutes);
 app.use("/api", pricingRoutes);
 app.use("/api", addressRoutes);
 
+// ==========================================
+// GMAIL API OAUTH AUTHENTICATION
+// ==========================================
+
+function getGoogleOAuthClient() {
+  const {
+    GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET,
+    GOOGLE_REDIRECT_URI,
+  } = process.env;
+
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REDIRECT_URI) {
+    throw new Error("Google OAuth environment variables are missing.");
+  }
+
+  return new google.auth.OAuth2(
+    GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET,
+    GOOGLE_REDIRECT_URI
+  );
+}
+
+// Step 1: Redirect to Google authorization
+app.get("/api/auth/google", (req, res) => {
+  try {
+    const oauth2Client = getGoogleOAuthClient();
+
+    const authUrl = oauth2Client.generateAuthUrl({
+      access_type: "offline",
+      prompt: "consent",
+      scope: ["https://www.googleapis.com/auth/gmail.send"],
+    });
+
+    return res.redirect(authUrl);
+  } catch (error) {
+    console.error("Google OAuth setup error:", error.message);
+    return res.status(500).send("Google OAuth is not configured.");
+  }
+});
+
+// Step 2: Google redirects here after authorization
+app.get("/api/auth/google/callback", async (req, res) => {
+  try {
+    const code = req.query.code;
+
+    if (!code) {
+      return res.status(400).send("Authorization code is missing.");
+    }
+
+    const oauth2Client = getGoogleOAuthClient();
+
+    const { tokens } = await oauth2Client.getToken(code);
+
+    if (!tokens.refresh_token) {
+      return res.status(400).send(
+        "Refresh token not received. Please authorize again."
+      );
+    }
+
+    // Display the token once so it can be saved in Render.
+    // Never log or commit this token.
+    const safeToken = String(tokens.refresh_token)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+    return res.send(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>GreenBee Gmail Connected</title>
+        </head>
+        <body style="font-family:Arial;padding:30px;">
+          <h2>GreenBee Gmail Authorization Successful!</h2>
+          <p>Copy this Refresh Token and save it in Render Environment Variables.</p>
+          <textarea id="token" rows="5" style="width:100%;">${safeToken}</textarea>
+          <br/><br/>
+          <button onclick="
+            navigator.clipboard.writeText(
+              document.getElementById('token').value
+            );
+            alert('Copied');
+          ">Copy Refresh Token</button>
+          <p><b>Important:</b> Do not share this token or add it to GitHub.</p>
+        </body>
+      </html>
+    `);
+  } catch (error) {
+    console.error("Google OAuth callback error:", error.message);
+    return res.status(500).send("Google authorization failed.");
+  }
+});
+
 // Multer configuration
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
