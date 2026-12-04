@@ -7,15 +7,15 @@ import multer from "multer";
 dotenv.config({ path: new URL("../.env", import.meta.url) });
 
 cloudinary.config({
-  Cloud: process.env.CLOUDINARY_CLOUD_NAME,
-  API_key: process.env.CLOUDINARY_API_KEY,
-  API_secret: process.env.CLOUDINARY_API_SECRET,
+  Cloud: process.env.Cloud,
+  API_key: process.env.API_key,
+  API_secret: process.env.API_secret,
 });
 
 if (
-  !process.env.CLOUDINARY_CLOUD_NAME ||
-  !process.env.CLOUDINARY_API_KEY ||
-  !process.env.CLOUDINARY_API_SECRET
+  !process.env.Cloud||
+  !process.env.API_key ||
+  !process.env.API_secret
 ) {
   throw new Error("Cloudinary environment variables are missing.");
 }
