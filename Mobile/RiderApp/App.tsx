@@ -70,6 +70,21 @@ import ProfileScreen from './src/screens/Profile';
 import SettingsScreen from './src/screens/SettingScreen';
 import SupportScreen from './src/screens/SupportScreen';
 import ActiveOrdersScreen from './src/screens/ActiveOrdersScreen';
+import NotificationsScreen from './src/screens/NotificationsScreen';
+
+import {
+  initializeRiderNotifications,
+  handleRiderNotificationAction,
+  displayNewOrderNotification,
+  removeRiderDevice,
+} from './src/services/notifications';
+
+import {
+  getMessaging,
+  onMessage,
+} from '@react-native-firebase/messaging';
+
+import notifee from '@notifee/react-native';
 
 export type RootStackParamList = {
   Splash: undefined;
@@ -81,6 +96,7 @@ export type RootStackParamList = {
   Support: undefined;
   Earnings: undefined;
   ActiveOrders: undefined;
+  Notifications: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -103,9 +119,10 @@ function SplashNavigation() {
     }
 
     try {
-      await apiRequest('/rider/dashboard', {}, token);
-      navigation.replace('Dashboard');
-    } catch (error: any) {
+         await apiRequest('/rider/dashboard', {}, token);
+         initializeRiderNotifications(token);
+         navigation.replace('Dashboard');
+         } catch (error: any) {
       console.error('Session validation error:', error);
 
       if (error.status === 401 || error.status === 403) {
@@ -113,6 +130,7 @@ function SplashNavigation() {
         navigation.replace('Login');
       } else {
         // Preserve the session if the server or network is temporarily unavailable.
+        initializeRiderNotifications(token);
         navigation.replace('Dashboard');
       }
     }
@@ -130,11 +148,41 @@ function SplashNavigation() {
 
 function App() {
 
+  useEffect(() => {
+  const unsubscribeAction = notifee.onForegroundEvent(async event => {
+    await handleRiderNotificationAction(event);
+  });
+
+  const unsubscribeMessage = onMessage(
+    getMessaging(),
+    async remoteMessage => {
+      if (remoteMessage.data) {
+        await displayNewOrderNotification(remoteMessage.data);
+      }
+    },
+  );
+
+  return () => {
+    unsubscribeAction();
+    unsubscribeMessage();
+  };
+}, []);
+
+
 const handleLogout = async () => {
   try {
+    const token = await AsyncStorage.getItem('riderToken');
+
+    if (token) {
+      await removeRiderDevice(token);
+    }
+
     await AsyncStorage.multiRemove(['riderToken', 'riderUser']);
   } catch (error) {
     console.error('Logout error:', error);
+
+    // Always clear the local session, even if token removal fails.
+    await AsyncStorage.multiRemove(['riderToken', 'riderUser']);
   }
 };
 
@@ -176,6 +224,12 @@ const handleLogout = async () => {
                <ActiveOrdersScreen onBack={() => navigation.goBack()} />
               )}
            />
+          <Stack.Screen
+             name="Notifications"
+             children={({ navigation }) => (
+            <NotificationsScreen onBack={() => navigation.goBack()} />
+           )}
+          />
           <Stack.Screen
             name="Settings"
             children={({ navigation }) => (

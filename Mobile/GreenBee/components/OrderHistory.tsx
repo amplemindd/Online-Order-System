@@ -14,7 +14,7 @@ import { WebView } from 'react-native-webview';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 const TrackingWebView: any = WebView;
 
-const API_URL = 'https://online-order-system-1.onrender.com/api';
+const API_URL = 'http://127.0.0.1:5000/api';
 
 interface Order {
   id: number;

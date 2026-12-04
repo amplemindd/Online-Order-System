@@ -2,6 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, ActivityIndicator } from 'react-native';
 import { apiRequest } from '../services/api';
+import {initializeRiderNotifications} from '../services/notifications';
 import {useNavigation} from '@react-navigation/native';
 import React, { useState } from 'react';
 import {
@@ -61,6 +62,8 @@ console.log('RIDER USER DATA:', response.user);
       'riderUser',
       JSON.stringify(response.user),
     );
+
+initializeRiderNotifications(response.token);
 
     navigation.reset({
       index: 0,
