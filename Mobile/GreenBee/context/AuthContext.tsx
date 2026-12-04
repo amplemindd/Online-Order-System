@@ -8,7 +8,7 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_BASE = 'https://online-order-system-1.onrender.com/api';
+const API_BASE = 'http://127.0.0.1:5000/api';
 const TOKEN_KEY = 'greenbee_auth_token';
 const USER_KEY = 'greenbee_auth_user';
 

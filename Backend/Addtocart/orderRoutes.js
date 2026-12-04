@@ -4,6 +4,7 @@ import db from "./db.js";
 import { authenticateToken, authorizeRoles } from "./authMiddleware.js";
 import { calculatePricing, savePricingSnapshot } from "./pricingService.js";
 import { sendOrderConfirmationEmail } from "./emailService.js";
+import { notifyAvailableRidersForNewOrder } from "./riderPushService.js";
 
 const router = express.Router();
 
@@ -139,9 +140,9 @@ router.post("/orders/cod", authenticateToken, async (req, res) => {
     const order = await createOrderRows(connection, req.user.id, customer, items, "cod", couponCode);
     await connection.commit();
 
-    // Send confirmation after the order is safely committed.
-    await sendOrderConfirmationEmail(order.orderId);
-
+// Send confirmation after the order is safely committed.
+await sendOrderConfirmationEmail(order.orderId);
+await notifyAvailableRidersForNewOrder(order.orderId);
     return res.status(201).json({
       success: true,
       message: "Your COD order has been placed.",
@@ -285,9 +286,9 @@ router.post("/payments/razorpay/verify", authenticateToken, async (req, res) => 
     );
     await connection.commit();
 
-    // Send confirmation only after Razorpay signature verification and DB commit.
-    await sendOrderConfirmationEmail(Number(orderId));
-
+// Send confirmation only after Razorpay signature verification and DB commit.
+await sendOrderConfirmationEmail(Number(orderId));
+await notifyAvailableRidersForNewOrder(Number(orderId));
     return res.json({ success: true, message: "Payment verified and order placed.", orderId: Number(orderId) });
   } catch (error) {
     await connection.rollback();
@@ -441,6 +442,7 @@ router.get("/orders/my-orders/:id/tracking", authenticateToken, async (req, res)
          u.first_name,
          u.last_name,
          u.phone AS mobile_number,
+         ro.status AS rider_status,
          loc.latitude,
          loc.longitude,
          loc.accuracy,
@@ -481,6 +483,7 @@ router.get("/orders/my-orders/:id/tracking", authenticateToken, async (req, res)
         id: rider.rider_id,
         name: `${rider.first_name} ${rider.last_name || ''}`.trim(),
         phone: rider.mobile_number,
+        rider_status: rider.rider_status,
         latitude: rider.latitude,
         longitude: rider.longitude,
         accuracy: rider.accuracy,
@@ -712,6 +715,114 @@ router.post(
       });
     } finally {
       connection.release();
+    }
+  }
+);
+
+// RIDER: REJECT AN AVAILABLE ORDER
+router.post(
+  "/rider/orders/:id/reject",
+  authenticateToken,
+  authorizeRoles("rider"),
+  async (req, res) => {
+    const orderId = Number(req.params.id);
+    const riderId = Number(req.user.id);
+
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order ID.",
+      });
+    }
+
+    let connection;
+
+    try {
+      connection = await db.getConnection();
+      await connection.beginTransaction();
+
+      const [orders] = await connection.execute(
+        `SELECT id, payment_method, payment_status, status
+         FROM orders
+         WHERE id = ?
+         FOR UPDATE`,
+        [orderId]
+      );
+
+      if (!orders.length) {
+        await connection.rollback();
+        return res.status(404).json({
+          success: false,
+          message: "Order not found.",
+        });
+      }
+
+      const order = orders[0];
+
+      const isAvailable =
+        (
+          String(order.payment_method).toLowerCase() === "cod" &&
+          order.payment_status === "pending" &&
+          order.status === "pending"
+        ) ||
+        (
+          String(order.payment_method).toLowerCase() !== "cod" &&
+          order.payment_status === "paid" &&
+          order.status === "placed"
+        );
+
+      if (!isAvailable) {
+        await connection.rollback();
+        return res.status(409).json({
+          success: false,
+          message: "This order is no longer available.",
+        });
+      }
+
+      const [assignments] = await connection.execute(
+        `SELECT rider_id, status
+         FROM rider_orders
+         WHERE order_id = ?
+         FOR UPDATE`,
+        [orderId]
+      );
+
+      if (
+        assignments.length &&
+        assignments[0].status !== "cancelled"
+      ) {
+        await connection.rollback();
+        return res.status(409).json({
+          success: false,
+          message: "This order has already been accepted.",
+        });
+      }
+
+      await connection.execute(
+        `INSERT IGNORE INTO rider_order_rejections
+         (rider_id, order_id)
+         VALUES (?, ?)`,
+        [riderId, orderId]
+      );
+
+      await connection.commit();
+
+      return res.json({
+        success: true,
+        message: "Order rejected successfully.",
+        orderId,
+      });
+    } catch (error) {
+      if (connection) await connection.rollback();
+
+      console.error("Rider order rejection error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to reject this order.",
+      });
+    } finally {
+      if (connection) connection.release();
     }
   }
 );
@@ -1168,6 +1279,198 @@ router.get(
       return res.status(500).json({
         success: false,
         message: "Unable to fetch active orders.",
+      });
+    }
+  }
+);
+
+// RIDER: REGISTER FCM DEVICE TOKEN
+router.post(
+  "/rider/fcm-token",
+  authenticateToken,
+  authorizeRoles("rider"),
+  async (req, res) => {
+    try {
+      const { token, platform = "android" } = req.body || {};
+
+      if (typeof token !== "string" || !token.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Valid FCM token is required.",
+        });
+      }
+
+      await db.execute(
+        `INSERT INTO rider_fcm_tokens
+          (rider_id, fcm_token, platform)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+          rider_id = VALUES(rider_id),
+          platform = VALUES(platform),
+          updated_at = CURRENT_TIMESTAMP`,
+        [req.user.id, token.trim(), platform]
+      );
+
+      return res.json({
+        success: true,
+        message: "Device registered for notifications.",
+      });
+    } catch (error) {
+      console.error("FCM token registration error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to register notification device.",
+      });
+    }
+  }
+);
+
+// RIDER: REMOVE FCM DEVICE TOKEN
+router.delete(
+  "/rider/fcm-token",
+  authenticateToken,
+  authorizeRoles("rider"),
+  async (req, res) => {
+    try {
+      const { token } = req.body || {};
+
+      if (!token) {
+        return res.status(400).json({
+          success: false,
+          message: "FCM token is required.",
+        });
+      }
+
+      await db.execute(
+        "DELETE FROM rider_fcm_tokens WHERE rider_id = ? AND fcm_token = ?",
+        [req.user.id, token]
+      );
+
+      return res.json({
+        success: true,
+        message: "Device unregistered.",
+      });
+    } catch (error) {
+      console.error("FCM token removal error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to unregister notification device.",
+      });
+    }
+  }
+);
+
+// RIDER: GET NOTIFICATION HISTORY
+router.get(
+  "/rider/notifications",
+  authenticateToken,
+  authorizeRoles("rider"),
+  async (req, res) => {
+    try {
+      const [notifications] = await db.execute(
+        `SELECT id, order_id, type, title, body, is_read, created_at, read_at
+         FROM rider_notifications
+         WHERE rider_id = ?
+         ORDER BY created_at DESC
+         LIMIT 100`,
+        [req.user.id]
+      );
+
+      return res.json({
+        success: true,
+        notifications,
+      });
+    } catch (error) {
+      console.error("Rider notification history error:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Unable to fetch notifications.",
+      });
+    }
+  }
+);
+
+// RIDER: GET UNREAD NOTIFICATION COUNT
+router.get(
+  "/rider/notifications/unread-count",
+  authenticateToken,
+  authorizeRoles("rider"),
+  async (req, res) => {
+    try {
+      const [rows] = await db.execute(
+        `SELECT COUNT(*) AS unreadCount
+         FROM rider_notifications
+         WHERE rider_id = ? AND is_read = 0`,
+        [req.user.id]
+      );
+
+      return res.json({
+        success: true,
+        unreadCount: Number(rows[0].unreadCount),
+      });
+    } catch (error) {
+      console.error("Unread notification count error:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Unable to fetch unread count.",
+      });
+    }
+  }
+);
+
+// RIDER: MARK ONE NOTIFICATION AS READ
+router.patch(
+  "/rider/notifications/:id/read",
+  authenticateToken,
+  authorizeRoles("rider"),
+  async (req, res) => {
+    try {
+      const [result] = await db.execute(
+        `UPDATE rider_notifications
+         SET is_read = 1, read_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND rider_id = ?`,
+        [req.params.id, req.user.id]
+      );
+
+      return res.json({
+        success: true,
+        message: "Notification marked as read.",
+      });
+    } catch (error) {
+      console.error("Mark notification read error:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Unable to update notification.",
+      });
+    }
+  }
+);
+
+// RIDER: MARK ALL NOTIFICATIONS AS READ
+router.patch(
+  "/rider/notifications/read-all",
+  authenticateToken,
+  authorizeRoles("rider"),
+  async (req, res) => {
+    try {
+      await db.execute(
+        `UPDATE rider_notifications
+         SET is_read = 1, read_at = CURRENT_TIMESTAMP
+         WHERE rider_id = ? AND is_read = 0`,
+        [req.user.id]
+      );
+
+      return res.json({
+        success: true,
+        message: "All notifications marked as read.",
+      });
+    } catch (error) {
+      console.error("Mark all notifications read error:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Unable to update notifications.",
       });
     }
   }
