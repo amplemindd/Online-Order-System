@@ -115,7 +115,7 @@ app.get("/api/auth/google", (req, res) => {
     return res.status(500).send("Google OAuth is not configured.");
   }
 });
-
+//
 // Step 2: Google redirects here after authorization
 app.get("/api/auth/google/callback", async (req, res) => {
   try {
