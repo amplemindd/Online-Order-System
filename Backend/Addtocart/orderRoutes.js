@@ -3,6 +3,7 @@ import crypto from "crypto";
 import db from "./db.js";
 import { authenticateToken, authorizeRoles } from "./authMiddleware.js";
 import { calculatePricing, savePricingSnapshot } from "./pricingService.js";
+import { sendOrderConfirmationEmail } from "./emailService.js";
 
 const router = express.Router();
 
@@ -137,6 +138,9 @@ router.post("/orders/cod", authenticateToken, async (req, res) => {
     await connection.beginTransaction();
     const order = await createOrderRows(connection, req.user.id, customer, items, "cod", couponCode);
     await connection.commit();
+
+    // Send confirmation after the order is safely committed.
+    await sendOrderConfirmationEmail(order.orderId);
 
     return res.status(201).json({
       success: true,
@@ -280,6 +284,9 @@ router.post("/payments/razorpay/verify", authenticateToken, async (req, res) => 
       [razorpay_payment_id, Number(orderId), razorpay_order_id]
     );
     await connection.commit();
+
+    // Send confirmation only after Razorpay signature verification and DB commit.
+    await sendOrderConfirmationEmail(Number(orderId));
 
     return res.json({ success: true, message: "Payment verified and order placed.", orderId: Number(orderId) });
   } catch (error) {
