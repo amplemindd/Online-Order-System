@@ -172,9 +172,7 @@ if (!allowedTypes.includes(type)) {
   });
 }
 
-const imagePath = req.file
-  ? `uploads/${req.file.filename}`
-  : null;
+const imagePath = req.file?.path || null;
 
 if (!imagePath) {
   return res.status(400).json({
@@ -241,9 +239,7 @@ app.put(
         return res.status(400).json({ success: false, message: "Invalid content type." });
       }
 
-      const imagePath = req.file
-        ? `uploads/${req.file.filename}`
-        : existing.image_path;
+      const imagePath = req.file?.path || existing.image_path;
       if (!imagePath) {
         return res.status(400).json({ success: false, message: "Please upload an image." });
       }
