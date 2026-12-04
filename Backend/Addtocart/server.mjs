@@ -509,7 +509,7 @@ app.get("/api/cart", authenticateToken, async (req, res) => {
     });
   }
 });
-
+//
 // POST: Add product to logged-in user's cart
 app.post("/api/cart", authenticateToken, async (req, res) => {
   try {
