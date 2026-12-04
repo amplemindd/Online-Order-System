@@ -1,24 +1,25 @@
+
 import dotenv from "dotenv";
 import { v2 as cloudinary } from "cloudinary";
 import { CloudinaryStorage } from "multer-storage-cloudinary";
 import multer from "multer";
 
-// Load environment variables before Cloudinary configuration
+// Load environment variables first
 dotenv.config();
 
-cloudinary.config({
-  Cloud: process.env.Cloud,
-  API_key: process.env.API_key,
-  API_secret: process.env.API_secret,
-});
+const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+const apiKey = process.env.CLOUDINARY_API_KEY;
+const apiSecret = process.env.CLOUDINARY_API_SECRET;
 
-if (
-  !process.env.Cloud||
-  !process.env.API_key ||
-  !process.env.API_secret
-) {
+if (!cloudName || !apiKey || !apiSecret) {
   throw new Error("Cloudinary environment variables are missing.");
 }
+
+cloudinary.config({
+  cloud_name: cloudName,
+  api_key: apiKey,
+  api_secret: apiSecret,
+});
 
 const storage = new CloudinaryStorage({
   cloudinary,
