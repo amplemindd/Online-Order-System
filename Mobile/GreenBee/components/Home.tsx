@@ -14,6 +14,8 @@ import {
   ScrollView,
   Animated,
   Dimensions,
+  Linking,
+  BackHandler,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@react-native-vector-icons/feather';
@@ -40,6 +42,8 @@ import Ourteam from './Ourteam';
 import NotFound from './NotFound';
 import OrderHistory from './OrderHistory';
 import ProductDetails from './ProductDetails';
+import ProfileScreen from './ProfileScreen';
+import SettingsScreen from './SettingsScreen';
 import HomeOrderTracking from './HomeOrderTracking';
 
 const API_BASE = "https://online-order-system-1.onrender.com/api";
@@ -116,38 +120,182 @@ const productBelongsToCategory = (product: HomeProduct, category: HomeCategory):
   );
 };
 
+
+// Shows a live countdown only when the CMS item has an end date.
+const HomepageCountdown: React.FC<{ endsAt?: string | null }> = ({ endsAt }) => {
+  const getRemaining = () => {
+    if (!endsAt) return null;
+    const endTime = new Date(String(endsAt).replace(' ', 'T')).getTime();
+    if (!Number.isFinite(endTime)) return null;
+    return Math.max(0, endTime - Date.now());
+  };
+
+  const [remaining, setRemaining] = useState<number | null>(getRemaining);
+
+  useEffect(() => {
+    if (!endsAt) return;
+    const timer = setInterval(() => setRemaining(getRemaining()), 1000);
+    return () => clearInterval(timer);
+  }, [endsAt]);
+
+  if (!endsAt || remaining === null || remaining <= 0) return null;
+
+  const totalSeconds = Math.floor(remaining / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const pad = (value: number) => String(value).padStart(2, '0');
+
+  return (
+    <View style={styles.homepageCountdown}>
+      <Text style={styles.homepageCountdownLabel}>Offer ends in</Text>
+      <Text style={styles.homepageCountdownValue}>
+        {days > 0 ? `${days}d ` : ''}{pad(hours)}:{pad(minutes)}:{pad(seconds)}
+      </Text>
+    </View>
+  );
+};
+
+type HomepageCarouselAd = {
+  id: number | string;
+  image_path?: string | null;
+  target_url?: string | null;
+};
+
+// Admin-managed advertisement ticker. Square creatives move continuously from right to left.
+const HomepageAdvertisementCarousel: React.FC<{
+  items: HomepageCarouselAd[];
+  onOpen: (url?: string | null) => void;
+}> = ({ items, onOpen }) => {
+  const translateX = useRef(new Animated.Value(0)).current;
+  const [trackWidth, setTrackWidth] = useState(0);
+  const [imageRatios, setImageRatios] = useState<Record<string, number>>({});
+  const cardHeight = 140;
+  const cardGap = 10;
+
+  useEffect(() => {
+    if (items.length < 2 || trackWidth <= 0) {
+      translateX.setValue(0);
+      return;
+    }
+    translateX.setValue(0);
+    const duration = Math.max(12000, (trackWidth / 28) * 1000);
+    const animation = Animated.loop(
+      Animated.timing(translateX, {
+        toValue: -trackWidth,
+        duration,
+        easing: (value) => value,
+        useNativeDriver: true,
+        isInteraction: false,
+      }),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [items.length, trackWidth, translateX]);
+
+  if (!items.length) return null;
+
+  const renderAd = (item: HomepageCarouselAd, index: number, copy: string) => {
+    const imageUrl = getImageUrl(item.image_path);
+    const ratio = imageRatios[String(item.id)] || 1;
+    const imageWidth = cardHeight * ratio;
+    return (
+      <TouchableOpacity
+        key={`extra-ad-${copy}-${item.id}-${index}`}
+        activeOpacity={item.target_url ? 0.88 : 1}
+        onPress={() => onOpen(item.target_url)}
+        style={{ width: imageWidth, height: cardHeight, marginRight: cardGap, borderRadius: 12, overflow: 'hidden' }}
+      >
+        {imageUrl ? (
+          <Image
+            source={{ uri: imageUrl }}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="contain"
+            onLoad={(event) => {
+              const { width, height } = event.nativeEvent.source;
+              if (width > 0 && height > 0) {
+                const nextRatio = width / height;
+                setImageRatios((current) => current[String(item.id)] === nextRatio ? current : { ...current, [String(item.id)]: nextRatio });
+              }
+            }}
+          />
+        ) : null}
+      </TouchableOpacity>
+    );
+  };
+
+  return (
+    <View style={styles.extraAdCarouselSection}>
+      <View style={styles.extraAdCarouselHeading}>
+        <Feather name="volume-2" size={17} color="#087A43" />
+        <Text style={styles.extraAdCarouselTitle}>Advertisements</Text>
+      </View>
+      <View style={{ overflow: 'hidden' }}>
+        <Animated.View style={{ flexDirection: 'row', transform: [{ translateX }] }}>
+          <View style={{ flexDirection: 'row' }} onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}>
+            {items.map((item, index) => renderAd(item, index, 'first'))}
+          </View>
+          {items.length > 1 && (
+            <View style={{ flexDirection: 'row' }}>
+              {items.map((item, index) => renderAd(item, index, 'duplicate'))}
+            </View>
+          )}
+        </Animated.View>
+      </View>
+    </View>
+  );
+};
+
 const Home: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [pagesOpen, setPagesOpen] = useState(false);
   const [showProducts, setShowProducts] = useState(false);
+  const [showAllNewArrivals, setShowAllNewArrivals] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSearchResults, setShowSearchResults] = useState(false);
+
   const [showCart, setShowCart] = useState(false);
   const { cartCount, cartItems, addToCart, decreaseQuantity } = useCart();
+
   const { toggleWishlist, isWishlisted } = useWishlist();
   const [showWishlist, setShowWishlist] = useState(false);
+
   const [showCheckout, setShowCheckout] = useState(false);
   const { user, logout } = useAuth();
+
   const [showLogin, setShowLogin] = useState(false);
   const [showRegistration, setShowRegistration] = useState(false);
+
   const [showAboutUs, setShowAboutUs] = useState(false);
   const [showContactUs, setShowContactUs] = useState(false);
   const [showFAQs, setShowFAQs] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
-const [showTestimonials, setShowTestimonials] = useState(false);
-const [showOurTeam, setShowOurTeam] = useState(false);
-const [showNotFound, setShowNotFound] = useState(false);
-const [showOrderHistory, setShowOrderHistory] = useState(false);
+  const [showTestimonials, setShowTestimonials] = useState(false);
+  const [showOurTeam, setShowOurTeam] = useState(false);
+  const [showNotFound, setShowNotFound] = useState(false);
+  const [showOrderHistory, setShowOrderHistory] = useState(false);
+
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [selectedCategoryId, setSelectedCategoryId] =
-  useState<number | string | null>(null);
+    useState<number | string | null>(null);
 
   // Home page category and product data
   const [categories, setCategories] = useState<HomeCategory[]>([]);
   const [homeProducts, setHomeProducts] = useState<HomeProduct[]>([]);
   const [homeLoading, setHomeLoading] = useState<boolean>(true);
   const [homeError, setHomeError] = useState<string>('');
+
+  // Continue with the remaining existing code...
+  const [homepageBanners, setHomepageBanners] = useState<any[]>([]);
+  const [homepageOffers, setHomepageOffers] = useState<any[]>([]);
+  const [homepageAdvertisements, setHomepageAdvertisements] = useState<any[]>([]);
   
 
   const insets = useSafeAreaInsets();
@@ -213,10 +361,98 @@ const [showOrderHistory, setShowOrderHistory] = useState(false);
 
     loadHomeData();
 
+    // Admin-managed homepage content loads independently from products/categories.
+    const loadHomepageContent = async () => {
+      try {
+        const response = await fetch(`${API_BASE}/homepage-content`, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!response.ok) throw new Error(`Homepage content API failed (${response.status})`);
+        const payload = await response.json();
+        const items = Array.isArray(payload?.items) ? payload.items : [];
+        if (!isMounted) return;
+        setHomepageBanners(items.filter((item: any) => item?.content_type === 'banner'));
+        setHomepageOffers(items.filter((item: any) => item?.content_type === 'offer'));
+        setHomepageAdvertisements(items.filter((item: any) => item?.content_type === 'advertisement'));
+      } catch (error) {
+        console.log('HOMEPAGE CMS API ERROR:', error);
+      }
+    };
+    loadHomepageContent();
+
     return () => {
       isMounted = false;
     };
   }, []);
+
+  const openCmsTarget = async (targetUrl?: string | null) => {
+    if (!targetUrl) return;
+    const target = targetUrl.trim();
+    if (!target) return;
+
+    // Absolute web links are opened outside the app.
+    if (/^https?:\/\//i.test(target)) {
+      try { await Linking.openURL(target); }
+      catch (error) { console.log('Unable to open homepage target URL:', error); }
+      return;
+    }
+
+    // Relative paths are handled as in-app destinations.
+    const path = target.replace(/^\/+|\/+$/g, '').split(/[?#]/)[0].toLowerCase();
+    closeMenu();
+    setSelectedProduct(null);
+    setShowLogin(false);
+    setShowRegistration(false);
+    setShowCheckout(false);
+    setShowCart(false);
+    setShowWishlist(false);
+    setShowProducts(false);
+    setShowAboutUs(false);
+    setShowContactUs(false);
+    setShowFAQs(false);
+    setShowTerms(false);
+    setShowPrivacyPolicy(false);
+    setShowTestimonials(false);
+    setShowOurTeam(false);
+    setShowNotFound(false);
+
+    if (path === '' || path === 'home') {
+      scrollToTop();
+    } else if (['products', 'shop'].includes(path)) {
+      setSelectedCategory(null);
+      setShowProducts(true);
+      scrollToTop();
+    } else if (['categories', 'category'].includes(path)) {
+      setCategoryOpen(true);
+    } else if (path === 'cart') {
+      setShowCart(true);
+    } else if (path === 'wishlist') {
+      setShowWishlist(true);
+    } else if (path === 'login' || path === 'signin') {
+      setShowLogin(true);
+    } else if (path === 'register' || path === 'registration') {
+      setShowRegistration(true);
+    } else if (path === 'checkout') {
+      if (user) setShowCheckout(true);
+      else setShowLogin(true);
+    } else if (path === 'about' || path === 'about-us') {
+      setShowAboutUs(true);
+    } else if (path === 'contact' || path === 'contact-us') {
+      setShowContactUs(true);
+    } else if (path === 'faq' || path === 'faqs') {
+      setShowFAQs(true);
+    } else if (path === 'terms' || path === 'terms-and-services') {
+      setShowTerms(true);
+    } else if (path === 'privacy' || path === 'privacy-policy') {
+      setShowPrivacyPolicy(true);
+    } else if (path === 'testimonials' || path === 'testimonial') {
+      setShowTestimonials(true);
+    } else if (path === 'our-team' || path === 'team') {
+      setShowOurTeam(true);
+    } else {
+      setShowNotFound(true);
+    }
+  };
 
   const renderHomeProductCard = (product: HomeProduct) => {
     const productImage = getImageUrl(product.image_path);
@@ -314,6 +550,50 @@ const [showOrderHistory, setShowOrderHistory] = useState(false);
     );
   };
 
+  const renderHomeGridProductCard = (product: HomeProduct, compactThreeColumn = false) => {
+    const productImage = getImageUrl(product.image_path);
+    const discountPercent = getProductDiscountPercent(product);
+    const cartProduct: Product = {
+      id: Number(product.id),
+      name: product.name,
+      price: Number(product.price || 0),
+      image: productImage ? { uri: productImage } : require('../assets/images/apples-p.jpg'),
+    };
+    const matchingCartItems = cartItems.filter(item => item.id === cartProduct.id);
+    const itemQuantity = matchingCartItems.reduce((sum, item) => sum + item.quantity, 0);
+    const quantityItem = matchingCartItems[0];
+
+    return (
+      <View key={`grid-${String(product.id)}`} style={[styles.homeGridProductCard, compactThreeColumn && styles.newArrivalGridCard]}>
+        <TouchableOpacity style={[styles.homeGridProductImageWrap, compactThreeColumn && styles.newArrivalGridImageWrap]} activeOpacity={0.9}
+          onPress={() => setSelectedProduct(product)}>
+          {productImage ? <Image source={{ uri: productImage }} style={styles.homeProductImage} resizeMode="contain" />
+            : <Text style={styles.productPlaceholder}>🛒</Text>}
+        </TouchableOpacity>
+        {discountPercent > 0 && <View style={styles.discountBadge}><Text style={styles.discountBadgeText}>{Math.round(discountPercent)}% OFF</Text></View>}
+        <TouchableOpacity style={styles.homeHeartButton} onPress={() => toggleWishlist(cartProduct)} activeOpacity={0.7}>
+          <MaterialIcons name={isWishlisted(cartProduct.id) ? 'favorite' : 'favorite-border'} size={18}
+            color={isWishlisted(cartProduct.id) ? '#E53935' : '#777777'} />
+        </TouchableOpacity>
+        <Text style={[styles.homeProductName, compactThreeColumn && styles.newArrivalGridName]} numberOfLines={2}>{product.name}</Text>
+        <View style={styles.homeProductBottomRow}>
+          <Text style={[styles.homeProductPrice, compactThreeColumn && styles.newArrivalGridPrice]} numberOfLines={1}>₹{Number(product.price || 0).toFixed(2)}</Text>
+          {itemQuantity > 0 && quantityItem ? (
+            <View style={styles.homeQuantityStepper}>
+              <TouchableOpacity style={styles.homeStepperButton} onPress={() => decreaseQuantity(cartProduct.id, quantityItem.size)}><MaterialIcons name="remove" size={16} color="#16845C" /></TouchableOpacity>
+              <Text style={styles.homeStepperCount}>{itemQuantity}</Text>
+              <TouchableOpacity style={[styles.homeStepperButton, styles.homeStepperPlus]} onPress={() => addToCart(cartProduct, quantityItem.size)}><MaterialIcons name="add" size={16} color="#FFFFFF" /></TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity style={styles.homeAddButton} onPress={() => { addToCart(cartProduct); Alert.alert('Added to Cart', `${product.name} added successfully!`); }}>
+              <MaterialIcons name="add" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    );
+  };
+
   const scrollViewRef =
     useRef<React.ElementRef<typeof ScrollView>>(null);
 
@@ -367,6 +647,99 @@ const [showOrderHistory, setShowOrderHistory] = useState(false);
     });
   };
 
+  // Handle Android hardware back button in the same order as the visible screens.
+  useEffect(() => {
+    const backAction = () => {
+      // Close overlays first.
+      if (categoryOpen) {
+        setCategoryOpen(false);
+        return true;
+      }
+      if (accountMenuOpen) {
+        setAccountMenuOpen(false);
+        return true;
+      }
+      if (menuOpen) {
+        closeMenu();
+        return true;
+      }
+
+      // Return through nested screens before leaving the Home screen.
+      if (showSettings) {
+        setShowSettings(false);
+        setShowProfile(true);
+        return true;
+      }
+      if (showProfile) {
+        setShowProfile(false);
+        return true;
+      }
+      if (selectedProduct) {
+        setSelectedProduct(null);
+        return true;
+      }
+      if (showCheckout) {
+        setShowCheckout(false);
+        setShowCart(true);
+        return true;
+      }
+      if (showLogin || showRegistration) {
+        setShowLogin(false);
+        setShowRegistration(false);
+        return true;
+      }
+      if (showCart || showWishlist || showOrderHistory) {
+        setShowCart(false);
+        setShowWishlist(false);
+        setShowOrderHistory(false);
+        return true;
+      }
+      if (showSearchResults) {
+        setShowSearchResults(false);
+        setSearchQuery('');
+        scrollToTop();
+        return true;
+      }
+      if (showAllNewArrivals) {
+        setShowAllNewArrivals(false);
+        return true;
+      }
+      if (showProducts) {
+        setShowProducts(false);
+        setSelectedCategory(null);
+        scrollToTop();
+        return true;
+      }
+      if (
+        showPrivacyPolicy || showTestimonials || showOurTeam || showNotFound ||
+        showTerms || showFAQs || showContactUs || showAboutUs
+      ) {
+        setShowPrivacyPolicy(false);
+        setShowTestimonials(false);
+        setShowOurTeam(false);
+        setShowNotFound(false);
+        setShowTerms(false);
+        setShowFAQs(false);
+        setShowContactUs(false);
+        setShowAboutUs(false);
+        scrollToTop();
+        return true;
+      }
+
+      // No in-app screen is open; let Android handle the back action (exit app).
+      return false;
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => subscription.remove();
+  }, [
+    categoryOpen, accountMenuOpen, menuOpen, showSettings, showProfile,
+    selectedProduct, showCheckout, showLogin, showRegistration, showCart,
+    showWishlist, showOrderHistory, showSearchResults, showAllNewArrivals,
+    showProducts, showPrivacyPolicy, showTestimonials, showOurTeam,
+    showNotFound, showTerms, showFAQs, showContactUs, showAboutUs,
+  ]);
+
   const scrollToTop = (): void => {
     scrollViewRef.current?.scrollTo({
       y: 0,
@@ -375,6 +748,37 @@ const [showOrderHistory, setShowOrderHistory] = useState(false);
   };
 
   const handleSearch = (keyword: string): void => {
+    const query = keyword.trim();
+    if (!query) {
+      setSearchQuery('');
+      setShowSearchResults(false);
+      return;
+    }
+
+    setSearchQuery(query);
+    setShowSearchResults(true);
+    setSelectedProduct(null);
+    setShowProducts(false);
+    setShowAllNewArrivals(false);
+    setShowCart(false);
+    setShowWishlist(false);
+    scrollToTop();
+  };
+
+  const filteredSearchProducts = homeProducts.filter((product) => {
+    const searchableText = [
+      product.name,
+      product.description,
+      product.category_name,
+      product.category,
+      product.brand,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return searchableText.includes(searchQuery.trim().toLowerCase());
+  });
+
     if (keyword.trim() === '') {
       Alert.alert('Search', 'Please enter a keyword.');
       return;
@@ -474,12 +878,69 @@ if (pageNavigation[item]) {
       <StatusBar barStyle="dark-content" />
       <CustomAlertHost />
 
+      {showProfile ? (
+        <ProfileScreen
+          onBack={() => setShowProfile(false)}
+          userName={`${user?.first_name || ''} ${user?.last_name || ''}`.trim() || 'GreenBee User'}
+          phone={user?.phone || ''}
+          email={user?.email || ''}
+          onLogout={async () => {
+            setShowProfile(false);
+            await logout();
+          }}
+          onMenuPress={(item) => {
+            if (item === 'Settings' || item === 'Setting') {
+              setShowProfile(false);
+              setShowSettings(true);
+            } else if (item === 'Home') {
+              setShowProfile(false);
+            } else if (item === 'Wishlist') {
+              setShowProfile(false);
+              setShowWishlist(true);
+            } else if (item === 'Cart') {
+              setShowProfile(false);
+              setShowCart(true);
+            }
+          }}
+        />
+      ) : showSettings ? (
+        <SettingsScreen
+          onBack={() => {
+            setShowSettings(false);
+            setShowProfile(true);
+          }}
+          onOpenProfile={() => {
+            setShowSettings(false);
+            setShowProfile(true);
+          }}
+          onLogout={async () => {
+            setShowSettings(false);
+            await logout();
+          }}
+          onNavigate={(item) => {
+            setShowSettings(false);
+            if (item === 'Home') {
+              setShowProfile(false);
+            } else if (item === 'Wishlist') {
+              setShowWishlist(true);
+            } else if (item === 'Cart') {
+              setShowCart(true);
+            }
+          }}
+        />
+      ) : (
+        <>
       {!selectedProduct && (
         <View style={{ paddingTop: insets.top }}>
           <Navbar
             onMenuPress={openMenu}
             onCategoryPress={() => setCategoryOpen(true)}
             onSearch={handleSearch}
+            onProfilePress={() => {
+              setAccountMenuOpen(false);
+              setMenuOpen(false);
+              setShowProfile(true);
+            }}
           />
         </View>
       )}
@@ -573,7 +1034,56 @@ if (pageNavigation[item]) {
     <ContactUs />
   ) : showAboutUs ? (
     <AboutUs />
-  ) : showProducts ? (
+  ) : showSearchResults ? (
+    <View style={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: 30 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.sectionTitle}>Search Results</Text>
+          <Text style={styles.sectionSubtitle}>Results for "{searchQuery}"</Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => {
+            setShowSearchResults(false);
+            setSearchQuery('');
+            scrollToTop();
+          }}
+          style={{ padding: 10, borderRadius: 20, backgroundColor: '#EAF5EF' }}
+        >
+          <Feather name="x" size={20} color="#16845C" />
+        </TouchableOpacity>
+      </View>
+      {homeLoading ? (
+        <ActivityIndicator size="large" color="#16845C" style={{ marginTop: 35 }} />
+      ) : filteredSearchProducts.length > 0 ? (
+        <View style={styles.newArrivalsGridProducts}>
+          {filteredSearchProducts.map((product) => renderHomeGridProductCard(product, true))}
+        </View>
+      ) : (
+        <View style={{ alignItems: 'center', paddingVertical: 55 }}>
+          <Feather name="search" size={42} color="#9AA6A0" />
+          <Text style={{ fontSize: 17, fontWeight: '700', color: '#26352D', marginTop: 14 }}>No products found</Text>
+          <Text style={{ fontSize: 13, color: '#78857D', marginTop: 6, textAlign: 'center' }}>Try searching with another product name or category.</Text>
+        </View>
+      )}
+    </View>
+  ) : showAllNewArrivals ? (
+  <View style={styles.allNewArrivalsPage}>
+    <View style={styles.allNewArrivalsHeader}>
+      <TouchableOpacity onPress={() => setShowAllNewArrivals(false)} style={styles.newArrivalsBackButton}>
+        <Feather name="arrow-left" size={21} color="#182333" />
+      </TouchableOpacity>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.sectionTitle}>New Arrivals</Text>
+        <Text style={styles.sectionSubtitle}>Explore all our latest products</Text>
+      </View>
+    </View>
+    <View style={styles.newArrivalsGridProducts}>
+      {homeProducts.filter((p: any) => p.is_new_arrival === 1 || p.is_new_arrival === true || p.is_new_arrival === '1').length > 0
+        ? homeProducts.filter((p: any) => p.is_new_arrival === 1 || p.is_new_arrival === true || p.is_new_arrival === '1').map(p => renderHomeGridProductCard(p, true))
+        : [...homeProducts].filter(p => p.created_at || p.createdAt).sort((a, b) => new Date(b.created_at || b.createdAt || 0).getTime() - new Date(a.created_at || a.createdAt || 0).getTime()).map(p => renderHomeGridProductCard(p, true))}
+    </View>
+  </View>
+) : showProducts ? (
   <Products
     categoryName={selectedCategory}
     onProductPress={(product) => setSelectedProduct(product)}
@@ -585,7 +1095,7 @@ if (pageNavigation[item]) {
   />
 ) : (
 <>
-  <Banner />
+  <Banner banners={homepageBanners} />
   <View style={styles.homeSection}>
     <Text style={styles.sectionTitle}>Shop by Category</Text>
     <Text style={styles.sectionSubtitle}>
@@ -647,6 +1157,82 @@ if (pageNavigation[item]) {
     )}
   </View>
 
+  {/* Admin offers: image only, with an optional countdown below the image. */}
+  {homepageOffers.length > 0 && (
+    <View style={styles.promoBannerSection}>
+      <View style={styles.promoBannerGrid}>
+        {homepageOffers.map((item: any) => {
+          const imageUrl = getImageUrl(item.image_path);
+          return (
+            <View key={`homepage-offer-${item.id}`} style={styles.promoBannerItem}>
+              <TouchableOpacity
+                activeOpacity={item.target_url ? 0.88 : 1}
+                onPress={() => openCmsTarget(item.target_url)}
+                style={styles.promoBannerCard}
+              >
+                {imageUrl ? <Image source={{ uri: imageUrl }} style={styles.promoBannerImage} resizeMode="stretch" /> : null}
+              </TouchableOpacity>
+              <HomepageCountdown endsAt={item.ends_at} />
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  )}
+
+
+  {/* Fresh Deals: actual discounted products in a green feature panel. */}
+  {homeProducts.some(product => getProductDiscountPercent(product) > 0) && (
+    <View style={styles.freshDealsSection}>
+      <View style={styles.freshDealsHeading}>
+        <Text style={styles.freshDealsTitle}>Fresh Deals</Text>
+        <Text style={styles.freshDealsSubtitle}>Fresh picks at special prices</Text>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.freshDealsProducts}>
+        {homeProducts.filter(product => getProductDiscountPercent(product) > 0).slice(0, 6).map(renderHomeProductCard)}
+      </ScrollView>
+    </View>
+  )}
+
+  {/* New Arrivals: use the explicit admin/product flag when available, otherwise newest dated products. */}
+  {(() => {
+    const flaggedNew = homeProducts.filter((p: any) => p.is_new_arrival === 1 || p.is_new_arrival === true || p.is_new_arrival === '1');
+    const datedNew = [...homeProducts].filter(p => p.created_at || p.createdAt)
+      .sort((a, b) => new Date(b.created_at || b.createdAt || 0).getTime() - new Date(a.created_at || a.createdAt || 0).getTime());
+    const newProducts = flaggedNew.length ? flaggedNew : datedNew;
+    if (!newProducts.length) return null;
+    return (
+      <View style={styles.newArrivalsSection}>
+        <View style={styles.productsHeadingRow}>
+          <View><Text style={styles.sectionTitle}>New Arrivals</Text><Text style={styles.sectionSubtitle}>Freshly added to GreenBee</Text></View>
+          <TouchableOpacity activeOpacity={0.7} onPress={() => { setShowAllNewArrivals(true); scrollToTop(); }}>
+            <Text style={styles.viewAllText}>See All</Text>
+          </TouchableOpacity>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalProductsContent}>
+          {newProducts.slice(0, 5).map(renderHomeProductCard)}
+        </ScrollView>
+      </View>
+    );
+  })()}
+
+  {/* Best Sellers are shown when products are marked as best sellers in the product data. */}
+  {(() => {
+    const bestSellerProducts = homeProducts.filter((p: any) =>
+      p.is_best_seller === 1 || p.is_best_seller === true || p.is_best_seller === '1' ||
+      p.best_seller === 1 || p.best_seller === true || p.best_seller === '1'
+    ).slice(0, 8);
+    if (!bestSellerProducts.length) return null;
+    return (
+      <View style={styles.bestSellersSection}>
+        <View style={styles.productsHeadingRow}>
+          <View><Text style={styles.sectionTitle}>Best Sellers</Text><Text style={styles.sectionSubtitle}>Customer favourites, picked for you</Text></View>
+        </View>
+        <View style={styles.homeGridProducts}>{bestSellerProducts.map(product => renderHomeGridProductCard(product))}</View>
+      </View>
+    );
+  })()}
+
   <View style={styles.homeProductsSection}>
     {homeLoading ? (
       <ActivityIndicator size="small" color="#16845C" style={styles.homeLoader} />
@@ -695,6 +1281,12 @@ if (pageNavigation[item]) {
       <Text style={styles.emptyHomeText}>{homeError || 'No products available yet.'}</Text>
     )}
   </View>
+
+  {/* Advertisement carousel appears after every homepage product section. */}
+  <HomepageAdvertisementCarousel
+    items={homepageAdvertisements.filter((item: any) => item?.image_path)}
+    onOpen={openCmsTarget}
+  />
 </>
 )}
       </ScrollView>
@@ -886,12 +1478,9 @@ if (pageNavigation[item]) {
         visible={categoryOpen}
         onClose={() => setCategoryOpen(false)}
       />
-
 {!selectedProduct && user && (
   <HomeOrderTracking userId={user.id} />
 )}
-
-
       {/* Fixed bottom navigation */}
       {!selectedProduct && <View
         style={[
@@ -1018,6 +1607,8 @@ if (pageNavigation[item]) {
           <Text style={styles.bottomLabel}>On Top</Text>
         </TouchableOpacity>
       </View>}
+        </>
+      )}
     </View>
   );
 };
@@ -1038,8 +1629,8 @@ const styles = StyleSheet.create({
 
   homeSection: {
     paddingHorizontal: 16,
-    paddingTop: 24,
-    paddingBottom: 20,
+    paddingTop: 18,
+    paddingBottom: 14,
     backgroundColor: '#FFFFFF',
   },
 
@@ -1050,10 +1641,10 @@ const styles = StyleSheet.create({
   },
 
   sectionSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#777777',
-    marginTop: 5,
-    marginBottom: 18,
+    marginTop: 4,
+    marginBottom: 12,
   },
 
   categoryGrid: {
@@ -1066,15 +1657,15 @@ const styles = StyleSheet.create({
   categoryCard: {
     width: '30%',
     marginHorizontal: '1.5%',
-    marginBottom: 18,
+    marginBottom: 12,
     alignItems: 'center',
   },
 
   categoryImageWrap: {
     width: '100%',
-    aspectRatio: 1,
+    aspectRatio: 1.28,
     backgroundColor: '#F5F7F5',
-    borderRadius: 12,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -1092,18 +1683,57 @@ const styles = StyleSheet.create({
   },
 
   categoryName: {
-    marginTop: 8,
-    fontSize: 13,
+    marginTop: 5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#333333',
     textAlign: 'center',
   },
 
+  promoBannerSection: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 2, backgroundColor: '#FFFFFF' },
+  promoBannerGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  promoBannerItem: { width: '48.5%', marginBottom: 12 },
+  promoBannerCard: { width: '100%', aspectRatio: 1.55, borderRadius: 13, overflow: 'hidden', backgroundColor: '#F5F8F5' },
+  promoBannerImage: { width: '100%', height: '100%' },
+  advertisementSection: { paddingHorizontal: 16, paddingTop: 5, paddingBottom: 4, backgroundColor: '#FFFFFF' },
+  advertisementItem: { width: '100%', marginBottom: 12 },
+  advertisementCard: { width: '100%', aspectRatio: 2.65, borderRadius: 14, overflow: 'hidden', backgroundColor: '#F5F7F5' },
+  advertisementImage: { width: '100%', height: '100%' },
+  homepageCountdown: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 6, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 14, backgroundColor: '#EAF7EF' },
+  homepageCountdownLabel: { color: '#276345', fontSize: 10, fontWeight: '700', marginRight: 6 },
+  homepageCountdownValue: { color: '#087A43', fontSize: 12, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  extraAdCarouselSection: { paddingTop: 8, paddingBottom: 8 },
+  extraAdCarouselHeading: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginBottom: 7 },
+  extraAdCarouselTitle: { marginLeft: 8, color: '#202820', fontSize: 15, fontWeight: '800' },
+  extraAdCarouselCard: { borderRadius: 18, overflow: 'hidden', elevation: 3, shadowColor: '#000000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 5 },
+  extraAdCarouselImage: { width: '100%', height: '100%' },
+  extraAdCarouselDots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 10, gap: 6 },
+  extraAdCarouselDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#D9E1DC' },
+  extraAdCarouselDotActive: { width: 20, backgroundColor: '#087A43' },
+  freshDealsSection: { marginTop: 18, marginBottom: 6, paddingTop: 18, paddingBottom: 18, backgroundColor: '#087A43' },
+  freshDealsHeading: { paddingHorizontal: 16, marginBottom: 12 },
+  freshDealsTitle: { color: '#FFFFFF', fontSize: 21, fontWeight: '900' },
+  freshDealsSubtitle: { color: '#E1F5E7', fontSize: 12, marginTop: 3 },
+  freshDealsProducts: { paddingHorizontal: 16, paddingBottom: 4 },
+  newArrivalsSection: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 18, backgroundColor: '#FFFFFF' },
+  allNewArrivalsPage: { flex: 1, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24, backgroundColor: '#FFFFFF' },
+  allNewArrivalsHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  newArrivalsBackButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#F3F6F3', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  bestSellersSection: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 18, backgroundColor: '#F8F8F4' },
+  homeGridProducts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 3 },
+  newArrivalsGridProducts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 3 },
+  newArrivalGridCard: { width: '31.5%', padding: 5, marginBottom: 10 },
+  newArrivalGridImageWrap: { aspectRatio: 0.78, minHeight: 125, borderRadius: 7 },
+  newArrivalGridName: { fontSize: 11, marginTop: 6 },
+  newArrivalGridPrice: { fontSize: 11, marginRight: 3 },
+  homeGridProductCard: { width: '48.5%', marginBottom: 12, backgroundColor: '#FFFFFF', borderRadius: 11, padding: 8, borderWidth: 1, borderColor: '#EEF1EE', position: 'relative', elevation: 2 },
+  homeGridProductImageWrap: { width: '100%', aspectRatio: 1.35, backgroundColor: '#F8FAF8', borderRadius: 8, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+
   homeProductsSection: {
     paddingHorizontal: 16,
     paddingTop: 20,
     paddingBottom: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8FAF8',
   },
 
   homeCategoryProductSection: {
@@ -1188,6 +1818,7 @@ const styles = StyleSheet.create({
 
   homeProductImageWrap: {
     width: '100%',
+    aspectRatio: 1.35,
     height: 115,
     backgroundColor: '#F8FAF8',
     borderRadius: 8,

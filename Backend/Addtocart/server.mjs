@@ -740,18 +740,20 @@ app.post(
   async (req, res) => {
     try {
       const {
-  name,
-  category,
-  price,
-  mrp,
-  stock,
-  pricingType,
-  description,
-  goodFor,
-  topNutrients,
-  netQuantity,
-  shelfLife,
-} = req.body;
+
+        name,
+        category,
+        price,
+        mrp,
+        stock,
+        pricingType,
+        description,
+        good_for,
+        topNutrients,
+        netQuantity,
+        shelfLife,
+      } = req.body;
+
 
       if (!name?.trim() || !category?.trim()) {
         return res.status(400).json({
@@ -838,43 +840,46 @@ app.post(
 
       // Save product
 
-     // Save product
-const [result] = await db.query(
-  `INSERT INTO products
-  (
-    category_id,
-    name,
-    price,
-    mrp,
-    image_path,
-    description,
-    stock,
-    pricing_type,
-    image_2,
-    image_3,
-    good_for,
-    top_nutrients,
-    net_quantity,
-    shelf_life
-  )
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  [
-    categoryId,
-    name.trim(),
-    currentPrice,
-    mrpPrice,
-    coverImage,
-    description || "",
-    parsedStock,
-    selectedPricingType,
-    image2,
-    image3,
-    goodFor || "",
-    topNutrients || "",
-    netQuantity || "",
-    shelfLife || "",
-  ]
-);
+
+      const [result] = await db.query(
+        `INSERT INTO products
+    (
+        category_id,
+        name,
+        price,
+        mrp,
+        image_path,
+        description,
+        stock,
+        pricing_type,
+        image2, 
+        image3,
+        good_for,
+        top_nutrients,
+        net_quantity,
+        shelf_life 
+        
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          categoryId,
+          name.trim(),
+          currentPrice,
+          mrpPrice,
+          coverImage,
+          description || "",
+          parsedStock,
+          selectedPricingType,
+          image2,
+          image3,
+          good_for,
+          topNutrients,
+          netQuantity,
+          shelfLife 
+        
+        ],
+      );
+
 
       res.status(201).json({
         success: true,

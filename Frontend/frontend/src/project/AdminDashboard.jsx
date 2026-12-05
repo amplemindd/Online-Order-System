@@ -7,6 +7,9 @@ import AddCategoryModal from "./AddCategoryModal";
 import RiderManagement from "./RiderManagement";
 import PricingManagement from "./PricingManagement";
 
+import HomePageManagement from "./HomePageManagement";
+
+
 const API_BASE = process.env.REACT_APP_API_URL || "https://online-order-system-1.onrender.com";
 
 const getToken = () => localStorage.getItem("token");
@@ -106,6 +109,9 @@ const menuItems = [
   { id: "riders", label: "Riders", Icon: Icons.Riders },
   { id: "reports", label: "Reports", Icon: Icons.Reports },
   { id: "pricing", label: "Pricing & Offers", Icon: Icons.Settings },
+
+  { id: "home-content", label: "Home Page Management", Icon: Icons.Settings },
+
   { id: "settings", label: "Settings", Icon: Icons.Settings },
 ];
 
@@ -454,6 +460,10 @@ const handleToggleProductStatus = async (product) => {
                 ? "Admin Dashboard"
                 : page === "pricing"
                   ? "Pricing & Offers"
+
+                  : page === "home-content"
+                    ? "Home Page Management"
+
                   : `${page.charAt(0).toUpperCase()}${page.slice(1)} Management`}
             </h2>
             <p>Welcome back, Admin 👋</p>
@@ -1188,6 +1198,10 @@ const handleToggleProductStatus = async (product) => {
 {page === "riders" && <RiderManagement />}
 
             {page === "pricing" && <PricingManagement />}
+
+
+            {page === "home-content" && <HomePageManagement />}
+
 
 {["reports", "settings"].includes(page) && (
   <section className="admin-card module-placeholder">

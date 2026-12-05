@@ -121,11 +121,13 @@ import {
 type Props = {
   onMenuPress?: () => void;
   onCategoryPress?: () => void;
+  onProfilePress?: () => void;
   onSearch?: (keyword: string) => void;
 };
 
 const Navbar: React.FC<Props> = ({
   onMenuPress,
+  onProfilePress,
   onCategoryPress,
   onSearch,
 }) => {
@@ -138,6 +140,21 @@ const Navbar: React.FC<Props> = ({
 
   return (
     <View style={styles.navbar}>
+      {/* User Profile / Account */}
+      <TouchableOpacity
+        style={styles.profileButton}
+        onPress={onProfilePress}
+        activeOpacity={0.6}
+        accessibilityRole="button"
+        accessibilityLabel="Open user account"
+      >
+        <View style={styles.profileCircle}>
+          <View style={styles.profileHead} />
+          <View style={styles.profileBody} />
+        </View>
+      </TouchableOpacity>
+
+      {/* Logo */}
       {/* New left-side category hamburger */}
       <TouchableOpacity
         style={styles.categoryButton}
@@ -157,6 +174,7 @@ const Navbar: React.FC<Props> = ({
         resizeMode="contain"
       />
 
+      {/* Search Bar */}
       {/* Existing search bar */}
       <View style={styles.searchBox}>
         <TextInput
@@ -184,6 +202,7 @@ const Navbar: React.FC<Props> = ({
         </TouchableOpacity>
       </View>
 
+      {/* Right-side Menu */}
       {/* Existing right-side hamburger */}
       <TouchableOpacity
         style={styles.menuButton}
@@ -211,6 +230,9 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
 
+  profileButton: {
+    width: 30,
+  },
   /* New left-side button */
   categoryButton: {
     width: 22,
@@ -219,6 +241,35 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
+
+  profileCircle: {
+  width: 27,
+  height: 27,
+  borderRadius: 14,
+  borderWidth: 1.8,
+  borderColor: '#000000',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  overflow: 'hidden',
+},
+
+profileHead: {
+  width: 8,
+  height: 8,
+  borderRadius: 4,
+  backgroundColor: '#000000',
+  position: 'absolute',
+  top: 4,
+},
+
+profileBody: {
+  width: 16,
+  height: 9,
+  borderTopLeftRadius: 10,
+  borderTopRightRadius: 10,
+  backgroundColor: '#000000',
+  marginBottom: 2,
+},
 
   categoryIcon: {
     fontSize: 17,

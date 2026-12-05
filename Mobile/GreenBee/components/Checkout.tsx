@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useCart } from '../context/CartContext';
+import RazorpayCheckout from 'react-native-razorpay';
 
 interface SavedAddress {
   id: number;
@@ -32,7 +33,8 @@ interface CheckoutProps {
   onContinueShopping: () => void;
 }
 
-const API_URL = 'http://127.0.0.1:5000/api';
+const API_URL = 'https://online-order-system-1.onrender.com/api';
+
 
 const Checkout: React.FC<CheckoutProps> = ({
   onBackToCart,
@@ -68,6 +70,9 @@ const Checkout: React.FC<CheckoutProps> = ({
   const [pricingError, setPricingError] = useState('');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState('');
+
+  const [paymentMethod, setPaymentMethod] = useState <'cod' | 'online' | 'netbanking' > ('cod');
+
 
   const formatPrice = (price: number) => `₹${Number(price || 0).toFixed(2)}`;
   const finalTotal = Number(pricing?.grandTotal || 0);
@@ -370,6 +375,70 @@ const Checkout: React.FC<CheckoutProps> = ({
 
   // Place COD order
   const handlePayNow = async () => {
+  if (cartItems.length === 0) {
+    Alert.alert('Empty Cart', 'Please add products before checkout.');
+    return;
+  }
+
+  if (
+    !email.trim() ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+    !/^[0-9]{10}$/.test(phone) ||
+    !firstName.trim() ||
+    !lastName.trim() ||
+    !address.trim() ||
+    !city.trim() ||
+    !state.trim() ||
+    !/^[0-9]{6}$/.test(pincode)
+  ) {
+    Alert.alert(
+      'Invalid Information',
+      'Please enter valid contact and delivery details.',
+    );
+    return;
+  }
+
+  if (pricingLoading || !pricing || pricingError) {
+    Alert.alert(
+      'Pricing unavailable',
+      pricingError || 'Please wait while your bill is calculated.',
+    );
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    const token = await getToken();
+
+    if (!token) {
+      Alert.alert('Login Required', 'Please login before placing an order.');
+      return;
+    }
+
+    const orderPayload = {
+      customer: {
+        email: email.trim().toLowerCase(),
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        phone: phone.trim(),
+        address: address.trim(),
+        apartment: apartment.trim(),
+        city: city.trim(),
+        state: state.trim(),
+        postalCode: pincode.trim(),
+        country: 'India',
+      },
+      items: cartItems.map(item => ({
+        id: item.id,
+        quantity: item.quantity,
+        size: item.size || null,
+      })),
+      ...(appliedCoupon ? { couponCode: appliedCoupon } : {}),
+    };
+
+    // 1. CASH ON DELIVERY
+    if (paymentMethod === 'cod') {
     if (cartItems.length === 0) {
       Alert.alert('Empty Cart', 'Please add products before checkout.');
       return;
@@ -414,6 +483,7 @@ const Checkout: React.FC<CheckoutProps> = ({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
+        body: JSON.stringify(orderPayload),
         body: JSON.stringify({
           customer: {
             email: email.trim().toLowerCase(),
@@ -439,6 +509,7 @@ const Checkout: React.FC<CheckoutProps> = ({
       const data = await response.json();
 
       if (!response.ok) {
+        throw new Error(data.message || 'Unable to place order.');
         Alert.alert('Order Failed', data.message || 'Unable to place order.');
         return;
       }
@@ -456,6 +527,106 @@ const Checkout: React.FC<CheckoutProps> = ({
           },
         ],
       );
+
+      return;
+    }
+
+    // 2. CREATE RAZORPAY ORDER THROUGH BACKEND
+    const orderResponse = await fetch(
+      `${API_URL}/payments/razorpay/order`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(orderPayload),
+      },
+    );
+
+    const orderData = await orderResponse.json();
+
+    if (!orderResponse.ok) {
+      throw new Error(
+        orderData.message || 'Unable to create payment order.',
+      );
+    }
+
+    // 3. OPEN RAZORPAY CHECKOUT
+    const razorpayResult = await RazorpayCheckout.open({
+      description: 'Payment for GreenBee order',
+      currency: 'INR',
+      key: orderData.keyId,
+      amount: String(orderData.amount),
+      name: 'GreenBee',
+      order_id: orderData.razorpayOrderId,
+
+      prefill: {
+        name: orderData.customer.name,
+        email: orderData.customer.email,
+        contact: orderData.customer.contact,
+      },
+
+      theme: {
+        color: '#36864B',
+      },
+    });
+
+    // 4. VERIFY PAYMENT ON BACKEND
+    const verifyResponse = await fetch(
+      `${API_URL}/payments/razorpay/verify`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          orderId: orderData.orderId,
+          razorpay_order_id: razorpayResult.razorpay_order_id,
+          razorpay_payment_id: razorpayResult.razorpay_payment_id,
+          razorpay_signature: razorpayResult.razorpay_signature,
+        }),
+      },
+    );
+
+    const verifyData = await verifyResponse.json();
+
+    if (!verifyResponse.ok || !verifyData.success) {
+      throw new Error(
+        verifyData.message ||
+          'Payment verification failed. Please contact support.',
+      );
+    }
+
+    // 5. PAYMENT SUCCESS
+    Alert.alert(
+      'Payment Successful!',
+      `Order ID: ${orderData.orderId}\nAmount: ₹${(Number(orderData.amount) / 100).toFixed(2)}\nPayment ID: ${razorpayResult.razorpay_payment_id}`,
+      [
+        {
+          text: 'Continue Shopping',
+          onPress: () => {
+            clearCart();
+            onContinueShopping();
+          },
+        },
+      ],
+    );
+
+  } catch (error: any) {
+    console.log('Checkout error:', error);
+
+    Alert.alert(
+      'Payment / Order Error',
+      error?.description ||
+        error?.message ||
+        'Unable to complete your order. Please try again.',
+    );
+  } finally {
+    setLoading(false);
+  }
+};
     } catch (error) {
       Alert.alert('Connection Error', 'Unable to connect to the server.');
     } finally {
@@ -785,6 +956,38 @@ const Checkout: React.FC<CheckoutProps> = ({
           </View>
         </View>
 
+        {/* Payment Method */}
+<View style={styles.section}>
+  <Text style={styles.sectionTitle}>Payment method</Text>
+
+  {[
+    { value: 'cod', title: 'Cash on Delivery', subtitle: 'Pay when your order arrives' },
+    { value: 'online', title: 'Online Payment', subtitle: 'Pay securely using Razorpay' },
+    { value: 'netbanking', title: 'Net Banking', subtitle: 'Pay through your bank' },
+  ].map(option => (
+    <TouchableOpacity
+      key={option.value}
+      style={[
+        styles.paymentOption,
+        paymentMethod === option.value && styles.paymentOptionSelected,
+      ]}
+      onPress={() => setPaymentMethod(option.value as any)}
+      activeOpacity={0.8}
+    >
+      <View style={styles.paymentRadio}>
+        {paymentMethod === option.value && (
+          <View style={styles.paymentRadioInner} />
+        )}
+      </View>
+
+      <View style={{ flex: 1 }}>
+        <Text style={styles.paymentTitle}>{option.title}</Text>
+        <Text style={styles.paymentSubtitle}>{option.subtitle}</Text>
+      </View>
+    </TouchableOpacity>
+  ))}
+</View>
+
         {/* Order Items */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Your order ({cartCount} items)</Text>
@@ -875,9 +1078,10 @@ const Checkout: React.FC<CheckoutProps> = ({
         </View>
 
         <Text style={styles.footerNote}>
-          Cash on Delivery is currently available. No online payment will be
-          processed through this checkout.
-        </Text>
+
+  Secure payments powered by Razorpay. Choose your preferred payment method.
+</Text>
+
       </ScrollView>
 
       <View style={styles.bottomBar}>
@@ -892,8 +1096,14 @@ const Checkout: React.FC<CheckoutProps> = ({
           disabled={loading || pricingLoading || !pricing || !!pricingError}
         >
           <Text style={styles.payButtonText}>
-            {loading ? 'PLACING ORDER...' : pricingLoading ? 'CALCULATING...' : `PLACE ORDER · ${formatPrice(finalTotal)}`}
-          </Text>
+
+  {loading
+    ? 'PROCESSING...'
+    : pricingLoading
+      ? 'CALCULATING...'
+      : `PLACE ORDER · ${formatPrice(finalTotal)}`}
+</Text>
+
         </TouchableOpacity>
       </View>
     </View>
@@ -1364,6 +1574,51 @@ const styles = StyleSheet.create({
     marginTop: 4,
     lineHeight: 17,
   },
+  paymentOption: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  borderWidth: 1,
+  borderColor: '#E3E6EC',
+  borderRadius: 12,
+  padding: 14,
+  marginBottom: 10,
+  backgroundColor: '#FFFFFF',
+},
+
+paymentOptionSelected: {
+  borderColor: '#36864B',
+  backgroundColor: '#F3FAF4',
+},
+
+paymentRadio: {
+  width: 20,
+  height: 20,
+  borderRadius: 10,
+  borderWidth: 2,
+  borderColor: '#36864B',
+  alignItems: 'center',
+  justifyContent: 'center',
+  marginRight: 12,
+},
+
+paymentRadioInner: {
+  width: 10,
+  height: 10,
+  borderRadius: 5,
+  backgroundColor: '#36864B',
+},
+
+paymentTitle: {
+  fontSize: 14,
+  fontWeight: '700',
+  color: '#303238',
+},
+
+paymentSubtitle: {
+  fontSize: 12,
+  color: '#7B8290',
+  marginTop: 4,
+},
 });
 
 export default Checkout;
