@@ -373,72 +373,8 @@ const Checkout: React.FC<CheckoutProps> = ({
     );
   };
 
-  // Place COD order
+  // Place an order using the selected payment method.
   const handlePayNow = async () => {
-  if (cartItems.length === 0) {
-    Alert.alert('Empty Cart', 'Please add products before checkout.');
-    return;
-  }
-
-  if (
-    !email.trim() ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-    !/^[0-9]{10}$/.test(phone) ||
-    !firstName.trim() ||
-    !lastName.trim() ||
-    !address.trim() ||
-    !city.trim() ||
-    !state.trim() ||
-    !/^[0-9]{6}$/.test(pincode)
-  ) {
-    Alert.alert(
-      'Invalid Information',
-      'Please enter valid contact and delivery details.',
-    );
-    return;
-  }
-
-  if (pricingLoading || !pricing || pricingError) {
-    Alert.alert(
-      'Pricing unavailable',
-      pricingError || 'Please wait while your bill is calculated.',
-    );
-    return;
-  }
-
-  setLoading(true);
-
-  try {
-    const token = await getToken();
-
-    if (!token) {
-      Alert.alert('Login Required', 'Please login before placing an order.');
-      return;
-    }
-
-    const orderPayload = {
-      customer: {
-        email: email.trim().toLowerCase(),
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        phone: phone.trim(),
-        address: address.trim(),
-        apartment: apartment.trim(),
-        city: city.trim(),
-        state: state.trim(),
-        postalCode: pincode.trim(),
-        country: 'India',
-      },
-      items: cartItems.map(item => ({
-        id: item.id,
-        quantity: item.quantity,
-        size: item.size || null,
-      })),
-      ...(appliedCoupon ? { couponCode: appliedCoupon } : {}),
-    };
-
-    // 1. CASH ON DELIVERY
-    if (paymentMethod === 'cod') {
     if (cartItems.length === 0) {
       Alert.alert('Empty Cart', 'Please add products before checkout.');
       return;
@@ -463,7 +399,10 @@ const Checkout: React.FC<CheckoutProps> = ({
     }
 
     if (pricingLoading || !pricing || pricingError) {
-      Alert.alert('Pricing unavailable', pricingError || 'Please wait while your bill is calculated.');
+      Alert.alert(
+        'Pricing unavailable',
+        pricingError || 'Please wait while your bill is calculated.',
+      );
       return;
     }
 
@@ -471,52 +410,126 @@ const Checkout: React.FC<CheckoutProps> = ({
 
     try {
       const token = await getToken();
-
       if (!token) {
         Alert.alert('Login Required', 'Please login before placing an order.');
         return;
       }
 
-      const response = await fetch(`${API_URL}/orders/cod`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+      const orderPayload = {
+        customer: {
+          email: email.trim().toLowerCase(),
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+          apartment: apartment.trim(),
+          city: city.trim(),
+          state: state.trim(),
+          postalCode: pincode.trim(),
+          country: 'India',
         },
-        body: JSON.stringify(orderPayload),
-        body: JSON.stringify({
-          customer: {
-            email: email.trim().toLowerCase(),
-            firstName: firstName.trim(),
-            lastName: lastName.trim(),
-            phone: phone.trim(),
-            address: address.trim(),
-            apartment: apartment.trim(),
-            city: city.trim(),
-            state: state.trim(),
-            postalCode: pincode.trim(),
-            country: 'India',
+        items: cartItems.map(item => ({
+          id: item.id,
+          quantity: item.quantity,
+          size: item.size || null,
+        })),
+        ...(appliedCoupon ? { couponCode: appliedCoupon } : {}),
+      };
+
+      // Cash on Delivery
+      if (paymentMethod === 'cod') {
+        const response = await fetch(`${API_URL}/orders/cod`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
           },
-          items: cartItems.map(item => ({
-            id: item.id,
-            quantity: item.quantity,
-            size: item.size || null,
-          })),
-          ...(appliedCoupon ? { couponCode: appliedCoupon } : {}),
-        }),
-      });
+          body: JSON.stringify(orderPayload),
+        });
 
-      const data = await response.json();
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.message || 'Unable to place order.');
+        }
 
-      if (!response.ok) {
-        throw new Error(data.message || 'Unable to place order.');
-        Alert.alert('Order Failed', data.message || 'Unable to place order.');
+        Alert.alert(
+          'Order Placed Successfully!',
+          `Order ID: ${data.orderId}\nTotal: ₹${Number(data.total).toFixed(2)}\nPayment: Cash on Delivery`,
+          [
+            {
+              text: 'Continue Shopping',
+              onPress: () => {
+                clearCart();
+                onContinueShopping();
+              },
+            },
+          ],
+        );
         return;
       }
 
+      // Online payment through Razorpay (including the Net Banking option).
+      const orderResponse = await fetch(
+        `${API_URL}/payments/razorpay/order`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(orderPayload),
+        },
+      );
+
+      const orderData = await orderResponse.json();
+      if (!orderResponse.ok) {
+        throw new Error(orderData.message || 'Unable to create payment order.');
+      }
+
+      const razorpayResult = await RazorpayCheckout.open({
+        description: 'Payment for GreenBee order',
+        currency: 'INR',
+        key: orderData.keyId,
+        amount: String(orderData.amount),
+        name: 'GreenBee',
+        order_id: orderData.razorpayOrderId,
+        prefill: {
+          name: orderData.customer.name,
+          email: orderData.customer.email,
+          contact: orderData.customer.contact,
+        },
+        theme: {
+          color: '#36864B',
+        },
+      });
+
+      const verifyResponse = await fetch(
+        `${API_URL}/payments/razorpay/verify`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            orderId: orderData.orderId,
+            razorpay_order_id: razorpayResult.razorpay_order_id,
+            razorpay_payment_id: razorpayResult.razorpay_payment_id,
+            razorpay_signature: razorpayResult.razorpay_signature,
+          }),
+        },
+      );
+
+      const verifyData = await verifyResponse.json();
+      if (!verifyResponse.ok || !verifyData.success) {
+        throw new Error(
+          verifyData.message || 'Payment verification failed. Please contact support.',
+        );
+      }
+
       Alert.alert(
-        'Order Placed Successfully!',
-        `Order ID: ${data.orderId}\nTotal: ₹${Number(data.total).toFixed(2)}\nPayment: Cash on Delivery`,
+        'Payment Successful!',
+        `Order ID: ${orderData.orderId}\nAmount: ₹${(Number(orderData.amount) / 100).toFixed(2)}\nPayment ID: ${razorpayResult.razorpay_payment_id}`,
         [
           {
             text: 'Continue Shopping',
@@ -527,108 +540,14 @@ const Checkout: React.FC<CheckoutProps> = ({
           },
         ],
       );
-
-      return;
-    }
-
-    // 2. CREATE RAZORPAY ORDER THROUGH BACKEND
-    const orderResponse = await fetch(
-      `${API_URL}/payments/razorpay/order`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(orderPayload),
-      },
-    );
-
-    const orderData = await orderResponse.json();
-
-    if (!orderResponse.ok) {
-      throw new Error(
-        orderData.message || 'Unable to create payment order.',
+    } catch (error: any) {
+      console.log('Checkout error:', error);
+      Alert.alert(
+        'Payment / Order Error',
+        error?.description ||
+          error?.message ||
+          'Unable to complete your order. Please try again.',
       );
-    }
-
-    // 3. OPEN RAZORPAY CHECKOUT
-    const razorpayResult = await RazorpayCheckout.open({
-      description: 'Payment for GreenBee order',
-      currency: 'INR',
-      key: orderData.keyId,
-      amount: String(orderData.amount),
-      name: 'GreenBee',
-      order_id: orderData.razorpayOrderId,
-
-      prefill: {
-        name: orderData.customer.name,
-        email: orderData.customer.email,
-        contact: orderData.customer.contact,
-      },
-
-      theme: {
-        color: '#36864B',
-      },
-    });
-
-    // 4. VERIFY PAYMENT ON BACKEND
-    const verifyResponse = await fetch(
-      `${API_URL}/payments/razorpay/verify`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          orderId: orderData.orderId,
-          razorpay_order_id: razorpayResult.razorpay_order_id,
-          razorpay_payment_id: razorpayResult.razorpay_payment_id,
-          razorpay_signature: razorpayResult.razorpay_signature,
-        }),
-      },
-    );
-
-    const verifyData = await verifyResponse.json();
-
-    if (!verifyResponse.ok || !verifyData.success) {
-      throw new Error(
-        verifyData.message ||
-          'Payment verification failed. Please contact support.',
-      );
-    }
-
-    // 5. PAYMENT SUCCESS
-    Alert.alert(
-      'Payment Successful!',
-      `Order ID: ${orderData.orderId}\nAmount: ₹${(Number(orderData.amount) / 100).toFixed(2)}\nPayment ID: ${razorpayResult.razorpay_payment_id}`,
-      [
-        {
-          text: 'Continue Shopping',
-          onPress: () => {
-            clearCart();
-            onContinueShopping();
-          },
-        },
-      ],
-    );
-
-  } catch (error: any) {
-    console.log('Checkout error:', error);
-
-    Alert.alert(
-      'Payment / Order Error',
-      error?.description ||
-        error?.message ||
-        'Unable to complete your order. Please try again.',
-    );
-  } finally {
-    setLoading(false);
-  }
-};
-    } catch (error) {
-      Alert.alert('Connection Error', 'Unable to connect to the server.');
     } finally {
       setLoading(false);
     }

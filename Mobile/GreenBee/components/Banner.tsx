@@ -1,10 +1,8 @@
-
 import React, { useEffect, useRef, useState } from 'react';
-
 import {
   View,
-
-  Image,
+  Text,
+  ImageBackground,
   StyleSheet,
   Dimensions,
   Animated,
@@ -21,6 +19,9 @@ type BannerItem = {
 
 type Slide = {
   image: ImageSourcePropType;
+  title: string;
+  subtitle: string;
+  backgroundTitle: string;
 };
 
 type BannerProps = {
@@ -28,9 +29,25 @@ type BannerProps = {
 };
 
 const defaultSlides: Slide[] = [
-  { image: require('../assets/images/apple.jpg') },
-  { image: require('../assets/images/vegetables.jpg') },
-  { image: require('../assets/images/oranges.jpg') },
+  {
+    image: require('../assets/images/apple.jpg'),
+    title: 'Apple For Live Healthy',
+    subtitle: 'Fresh apples for a healthy life. Enjoy the goodness of nature!',
+    backgroundTitle: 'FRESH APPLES',
+  },
+  {
+    image: require('../assets/images/vegetables.jpg'),
+    title: 'Vegetable For Live Healthy',
+    subtitle: 'Eat fresh vegetables every day and nourish your body naturally.',
+    backgroundTitle: 'FRESH VEGETABLES',
+  },
+  {
+    image: require('../assets/images/oranges.jpg'),
+    title: 'Fruit For Live Healthy',
+    subtitle:
+      'Orange Nova originated in the jungles of Jamaica and is rare worldwide. Enjoy its unique taste!',
+    backgroundTitle: 'ORANGE FRUIT',
+  },
 ];
 
 const Banner: React.FC<BannerProps> = ({ banners = [] }) => {
@@ -38,19 +55,23 @@ const Banner: React.FC<BannerProps> = ({ banners = [] }) => {
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
   const dynamicSlides: Slide[] = banners
-    .filter(item => item.image_path)
-    .map(item => {
-      const imageUrl = item.image_path!.startsWith('http')
-        ? item.image_path!
-        : `${SERVER_URL}/${item.image_path!.replace(/^\/+/, '')}`;
+    .filter(item => Boolean(item.image_path))
+    .map((item, index) => {
+      const imagePath = item.image_path as string;
+      const imageUrl = imagePath.startsWith('http')
+        ? imagePath
+        : `${SERVER_URL}/${imagePath.replace(/^\/+/, '')}`;
+      const text = defaultSlides[index % defaultSlides.length];
 
-      return { image: { uri: imageUrl } };
+      return {
+        image: { uri: imageUrl },
+        title: text.title,
+        subtitle: text.subtitle,
+        backgroundTitle: text.backgroundTitle,
+      };
     });
 
-  const slides = dynamicSlides.length > 0
-    ? dynamicSlides
-    : defaultSlides;
-
+  const slides = dynamicSlides.length > 0 ? dynamicSlides : defaultSlides;
   const safeIndex = activeIndex % slides.length;
   const currentSlide = slides[safeIndex];
 
@@ -61,57 +82,12 @@ const Banner: React.FC<BannerProps> = ({ banners = [] }) => {
   useEffect(() => {
     if (slides.length <= 1) return;
 
-=======
-  Text,
-  ImageBackground,
-  StyleSheet,
-  Dimensions,
-  Animated,
-  TouchableOpacity,
-} from 'react-native';
-
-const SCREEN_WIDTH = Dimensions.get('window').width;
-
-const slides = [
-  {
-    image: require('../assets/images/apple.jpg'),
-    title: 'Apple For Live Healthy',
-    subtitle:
-      'Fresh apples for a healthy life. Enjoy the goodness of nature!',
-    backgroundTitle: 'FRESH APPLES',
-  },
-  {
-    image: require('../assets/images/vegetables.jpg'),
-    title: 'Vegetable For Live Healthy',
-    subtitle:
-      'Eat fresh vegetables every day and nourish your body naturally.',
-    backgroundTitle: 'FRESH VEGETABLES',
-  },
-  {
-    image: require('../assets/images/oranges.jpg'),
-    title: 'Fruit For Live Healthy',
-    subtitle:
-      'Orange Nova originated in the jungles of Jamaica, are very rare worldwide. You have never tasted anything like them!',
-    backgroundTitle: 'ORANGE FRUIT',
-  },
-];
-
-const Banner = () => {
-  const [activeIndex, setActiveIndex] = useState<number>(0);
-  const fadeAnim = useRef(new Animated.Value(1)).current;
-
-  const currentSlide = slides[activeIndex];
-
-  useEffect(() => {
-
     const interval = setInterval(() => {
       setActiveIndex(previous => (previous + 1) % slides.length);
     }, 3500);
 
     return () => clearInterval(interval);
-
   }, [slides.length]);
-
 
   useEffect(() => {
     fadeAnim.setValue(0.3);
@@ -123,28 +99,8 @@ const Banner = () => {
     });
 
     animation.start();
-
     return () => animation.stop();
-
   }, [safeIndex, fadeAnim]);
-
-  return (
-    <View style={styles.container}>
-      <Animated.View
-        style={[styles.banner, { opacity: fadeAnim }]}
-      >
-        <Image
-          source={currentSlide.image}
-          style={styles.bannerImage}
-          resizeMode="contain"
-          onError={() => console.log('Banner image failed to load')}
-        />
-
-  }, [activeIndex, fadeAnim]);
-
-  const changeSlide = (index: number) => {
-    setActiveIndex(index);
-  };
 
   return (
     <View style={styles.container}>
@@ -154,25 +110,16 @@ const Banner = () => {
           style={styles.imageBackground}
           resizeMode="cover"
           imageStyle={styles.backgroundImage}
-          onError={() => {
-            console.log('Banner image failed to load');
-          }}
+          onError={() => console.log('Banner image failed to load')}
         >
           <View style={styles.overlay}>
             <Text style={styles.backgroundTitle}>
               {currentSlide.backgroundTitle}
             </Text>
-
-            <Text style={styles.title}>
-              {currentSlide.title}
-            </Text>
-
-            <Text style={styles.subtitle}>
-              {currentSlide.subtitle}
-            </Text>
+            <Text style={styles.title}>{currentSlide.title}</Text>
+            <Text style={styles.subtitle}>{currentSlide.subtitle}</Text>
           </View>
         </ImageBackground>
-
       </Animated.View>
     </View>
   );
@@ -180,53 +127,29 @@ const Banner = () => {
 
 const styles = StyleSheet.create({
   container: {
-
-  width: SCREEN_WIDTH,
-  marginTop: 0,
-  paddingTop: 0,
-  backgroundColor: '#FFFFFF',
-},
-
-banner: {
-  width: '100%',
-  height: 195,
-  marginTop: 0,
-  padding: 0,
-  overflow: 'hidden',
-  backgroundColor: '#FFFFFF',
-},
-
-bannerImage: {
-  width: '100%',
-  height: '100%',
-},
-});
-
-export default Banner;
-
     width: SCREEN_WIDTH,
+    marginTop: 0,
+    paddingTop: 0,
     backgroundColor: '#FFFFFF',
   },
-
   banner: {
     width: '100%',
     height: 195,
+    marginTop: 0,
+    padding: 0,
     overflow: 'hidden',
     backgroundColor: '#E8E8E8',
   },
-
   imageBackground: {
     width: '100%',
     height: '100%',
     justifyContent: 'center',
     alignItems: 'center',
   },
-
   backgroundImage: {
     width: '100%',
     height: '100%',
   },
-
   overlay: {
     width: '100%',
     height: '100%',
@@ -235,7 +158,6 @@ export default Banner;
     justifyContent: 'center',
     backgroundColor: 'rgba(0, 0, 0, 0.12)',
   },
-
   backgroundTitle: {
     position: 'absolute',
     alignSelf: 'center',
@@ -245,7 +167,6 @@ export default Banner;
     textAlign: 'center',
     letterSpacing: 1,
   },
-
   title: {
     color: '#FFFFFF',
     fontSize: 21,
@@ -255,13 +176,9 @@ export default Banner;
     textAlign: 'center',
     marginBottom: 9,
     textShadowColor: 'rgba(0, 0, 0, 0.7)',
-    textShadowOffset: {
-      width: 1,
-      height: 1,
-    },
+    textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 4,
   },
-
   subtitle: {
     color: '#FFFFFF',
     fontSize: 10,
@@ -272,13 +189,9 @@ export default Banner;
     lineHeight: 16,
     paddingHorizontal: 8,
     textShadowColor: 'rgba(0, 0, 0, 0.8)',
-    textShadowOffset: {
-      width: 1,
-      height: 1,
-    },
+    textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 3,
   },
 });
 
 export default Banner;
-
