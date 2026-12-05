@@ -1,16 +1,13 @@
-
-/**
- * @format
- */
-
 import { AppRegistry } from 'react-native';
-import messaging from '@react-native-firebase/messaging';
+import {
+  getMessaging,
+  setBackgroundMessageHandler,
+} from '@react-native-firebase/messaging';
 import notifee, { AndroidImportance } from '@notifee/react-native';
 
 import App from './App';
 import { name as appName } from './app.json';
 
-// Create Android notification channel
 async function createNotificationChannel() {
   await notifee.createChannel({
     id: 'taazamandi_orders',
@@ -19,8 +16,7 @@ async function createNotificationChannel() {
   });
 }
 
-// Handle notifications received while app is in background or quit
-messaging().setBackgroundMessageHandler(async remoteMessage => {
+setBackgroundMessageHandler(getMessaging(), async remoteMessage => {
   await createNotificationChannel();
 
   const title = remoteMessage.data?.title || 'TaazaMandi';
@@ -31,9 +27,7 @@ messaging().setBackgroundMessageHandler(async remoteMessage => {
     body,
     android: {
       channelId: 'taazamandi_orders',
-      pressAction: {
-        id: 'default',
-      },
+      pressAction: { id: 'default' },
     },
   });
 });
