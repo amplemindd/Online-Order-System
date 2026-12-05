@@ -226,134 +226,167 @@ export default ActiveOrdersScreen;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F7F5',
+    backgroundColor: '#F3F8F3',
   },
+
   header: {
-    backgroundColor: '#00852B',
-    padding: 18,
+    backgroundColor: '#087A32',
+    paddingHorizontal: 20,
+    paddingVertical: 17,
     flexDirection: 'row',
     alignItems: 'center',
+    elevation: 3,
   },
+
   backButton: {
     color: '#FFFFFF',
-    fontSize: 30,
-    marginRight: 15,
+    fontSize: 28,
+    marginRight: 17,
+    fontWeight: '500',
   },
+
   headerTitle: {
     color: '#FFFFFF',
     fontSize: 19,
     fontWeight: 'bold',
   },
+
   listContainer: {
-    padding: 16,
+    paddingHorizontal: 18,
+    paddingTop: 22,
+    paddingBottom: 30,
   },
+
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: 'bold',
-    color: '#222222',
-    marginBottom: 15,
+    color: '#203B28',
+    marginBottom: 16,
   },
+
   orderCard: {
     backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 14,
+    padding: 17,
+    borderRadius: 17,
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: '#E8F0E8',
     elevation: 2,
   },
+
   orderHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 15,
   },
+
   orderId: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: '#222222',
+    color: '#203B28',
   },
+
   statusBadge: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: 15,
+    borderRadius: 20,
   },
+
   acceptedBadge: {
-    backgroundColor: '#FFF3CD',
+    backgroundColor: '#FFF4D8',
   },
+
   pickedUpBadge: {
-    backgroundColor: '#D1ECF1',
+    backgroundColor: '#E2F4E7',
   },
+
   statusText: {
     fontSize: 10,
     fontWeight: 'bold',
-    color: '#333333',
+    color: '#087A32',
   },
+
   customerName: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: 'bold',
-    color: '#333333',
-    marginBottom: 6,
+    color: '#203B28',
+    marginBottom: 7,
   },
+
   address: {
     fontSize: 13,
-    color: '#777777',
-    lineHeight: 19,
+    color: '#718073',
+    lineHeight: 20,
   },
+
   orderFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 15,
-    paddingTop: 12,
+    marginTop: 16,
+    paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: '#EEEEEE',
+    borderTopColor: '#EAF0EA',
   },
+
   amount: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: 'bold',
-    color: '#16834A',
+    color: '#087A32',
   },
+
   viewDetails: {
     fontSize: 13,
     fontWeight: 'bold',
-    color: '#00852B',
+    color: '#087A32',
   },
+
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 30,
+    paddingHorizontal: 30,
   },
+
   emptyIcon: {
     fontSize: 55,
-    marginBottom: 15,
+    marginBottom: 16,
   },
+
   emptyTitle: {
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: 'bold',
-    color: '#333333',
+    color: '#203B28',
     marginBottom: 8,
   },
+
   infoText: {
     fontSize: 14,
-    color: '#777777',
+    color: '#718073',
     textAlign: 'center',
     marginTop: 10,
-    lineHeight: 21,
+    lineHeight: 22,
   },
+
   errorText: {
     fontSize: 14,
     color: '#D32F2F',
     textAlign: 'center',
+    lineHeight: 21,
   },
+
   retryButton: {
-    backgroundColor: '#00852B',
-    paddingHorizontal: 25,
+    backgroundColor: '#087A32',
+    paddingHorizontal: 28,
     paddingVertical: 12,
-    borderRadius: 8,
-    marginTop: 18,
+    borderRadius: 12,
+    marginTop: 20,
   },
+
   retryButtonText: {
     color: '#FFFFFF',
     fontWeight: 'bold',
+    fontSize: 14,
   },
 });

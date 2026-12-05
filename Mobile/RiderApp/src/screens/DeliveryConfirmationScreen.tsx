@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {apiRequest} from '../services/api';
 import {RiderOrder} from '../types/order';
+import {Lucide} from '@react-native-vector-icons/lucide/static';
 import {
   View,
   Text,
@@ -78,7 +79,8 @@ const DeliveryConfirmationScreen: React.FC<
 
       <View style={styles.content}>
         <View style={styles.successIconContainer}>
-          <Text style={styles.successIcon}>✓</Text>
+          {/* <Text style={styles.successIcon}>✓</Text> */}
+          <Lucide name="check-check" size={48} color="#087A32" />
         </View>
 
         <Text style={styles.successTitle}>Order Delivered!</Text>
@@ -165,60 +167,60 @@ const DeliveryConfirmationScreen: React.FC<
 export default DeliveryConfirmationScreen;
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F5F7F5',
-  },
-  header: {
-    backgroundColor: '#00852B',
-    padding: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  backButton: {
-    color: '#FFFFFF',
-    fontSize: 30,
-    marginRight: 15,
-  },
-  headerTitle: {
-    color: '#FFFFFF',
-    fontSize: 19,
-    fontWeight: 'bold',
-  },
+  // container: {
+  //   flex: 1,
+  //   backgroundColor: '#F5F7F5',
+  // },
+  // header: {
+  //   backgroundColor: '#00852B',
+  //   padding: 18,
+  //   flexDirection: 'row',
+  //   alignItems: 'center',
+  // },
+  // backButton: {
+  //   color: '#FFFFFF',
+  //   fontSize: 30,
+  //   marginRight: 15,
+  // },
+  // headerTitle: {
+  //   color: '#FFFFFF',
+  //   fontSize: 19,
+  //   fontWeight: 'bold',
+  // },
   content: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  successIconContainer: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: '#E1F5E6',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-    borderWidth: 3,
-    borderColor: '#A5D6AE',
-  },
+  // successIconContainer: {
+  //   width: 100,
+  //   height: 100,
+  //   borderRadius: 50,
+  //   backgroundColor: '#E1F5E6',
+  //   justifyContent: 'center',
+  //   alignItems: 'center',
+  //   marginBottom: 20,
+  //   borderWidth: 3,
+  //   borderColor: '#A5D6AE',
+  // },
   successIcon: {
     fontSize: 55,
     color: '#16834A',
     fontWeight: 'bold',
   },
-  successTitle: {
-    fontSize: 25,
-    fontWeight: 'bold',
-    color: '#222222',
-    marginBottom: 10,
-  },
-  successSubtitle: {
-    fontSize: 14,
-    color: '#777777',
-    textAlign: 'center',
-    paddingHorizontal: 30,
-    lineHeight: 21,
-  },
+  // successTitle: {
+  //   fontSize: 25,
+  //   fontWeight: 'bold',
+  //   color: '#222222',
+  //   marginBottom: 10,
+  // },
+  // successSubtitle: {
+  //   fontSize: 14,
+  //   color: '#777777',
+  //   textAlign: 'center',
+  //   paddingHorizontal: 30,
+  //   lineHeight: 21,
+  // },
   successBadge: {
     backgroundColor: '#E8F5E9',
     paddingHorizontal: 18,
@@ -232,63 +234,189 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     letterSpacing: 1,
   },
-  deliveryCard: {
-    width: '90%',
-    backgroundColor: '#FFFFFF',
-    padding: 18,
-    borderRadius: 12,
-    marginTop: 30,
-    elevation: 2,
-  },
-  deliveryCardTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#222222',
-    marginBottom: 15,
-  },
-  deliveryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginVertical: 9,
-  },
-  deliveryLabel: {
-    fontSize: 12,
-    color: '#888888',
-    flex: 1,
-  },
-  deliveryValue: {
-    fontSize: 12,
-    color: '#333333',
-    fontWeight: '600',
-    flex: 1,
-    textAlign: 'right',
-  },
-  earningsValue: {
-    fontSize: 15,
-    color: '#16834A',
-    fontWeight: 'bold',
-  },
+  // deliveryCard: {
+  //   width: '90%',
+  //   backgroundColor: '#FFFFFF',
+  //   padding: 18,
+  //   borderRadius: 12,
+  //   marginTop: 30,
+  //   elevation: 2,
+  // },
+  // deliveryCardTitle: {
+  //   fontSize: 16,
+  //   fontWeight: 'bold',
+  //   color: '#222222',
+  //   marginBottom: 15,
+  // },
+  // deliveryRow: {
+  //   flexDirection: 'row',
+  //   justifyContent: 'space-between',
+  //   alignItems: 'center',
+  //   marginVertical: 9,
+  // },
+  // deliveryLabel: {
+  //   fontSize: 12,
+  //   color: '#888888',
+  //   flex: 1,
+  // },
+  // deliveryValue: {
+  //   fontSize: 12,
+  //   color: '#333333',
+  //   fontWeight: '600',
+  //   flex: 1,
+  //   textAlign: 'right',
+  // },
+  // earningsValue: {
+  //   fontSize: 15,
+  //   color: '#16834A',
+  //   fontWeight: 'bold',
+  // },
   placeholder: {
     fontSize: 18,
     color: '#777777',
   },
-  bottomContainer: {
-    padding: 18,
-    backgroundColor: '#FFFFFF',
-  },
-  confirmButton: {
-    backgroundColor: '#00852B',
-    padding: 16,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-  confirmButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
+  // bottomContainer: {
+  //   padding: 18,
+  //   backgroundColor: '#FFFFFF',
+  // },
+  // confirmButton: {
+  //   backgroundColor: '#00852B',
+  //   padding: 16,
+  //   borderRadius: 10,
+  //   alignItems: 'center',
+  // },
+  // disabledButton: {
+  //   opacity: 0.6,
+  // },
+  // confirmButtonText: {
+  //   color: '#FFFFFF',
+  //   fontSize: 16,
+  //   fontWeight: 'bold',
+  // },
+  container: {
+  flex: 1,
+  backgroundColor: '#F3F8F3',
+},
+
+header: {
+  backgroundColor: '#087A32',
+  padding: 20,
+  flexDirection: 'row',
+  alignItems: 'center',
+  borderBottomLeftRadius: 20,
+  borderBottomRightRadius: 20,
+},
+
+backButton: {
+  color: '#FFFFFF',
+  fontSize: 30,
+  marginRight: 15,
+},
+
+headerTitle: {
+  color: '#FFFFFF',
+  fontSize: 20,
+  fontWeight: '800',
+},
+
+successIconContainer: {
+  width: 105,
+  height: 105,
+  borderRadius: 35,
+  backgroundColor: '#E1F5E6',
+  justifyContent: 'center',
+  alignItems: 'center',
+  marginBottom: 20,
+  borderWidth: 2,
+  borderColor: '#B8E4C3',
+},
+
+successTitle: {
+  fontSize: 27,
+  fontWeight: '800',
+  color: '#183D26',
+  marginBottom: 10,
+},
+
+successSubtitle: {
+  fontSize: 14,
+  color: '#758477',
+  textAlign: 'center',
+  paddingHorizontal: 30,
+  lineHeight: 22,
+},
+
+deliveryCard: {
+  width: '90%',
+  backgroundColor: '#FFFFFF',
+  padding: 20,
+  borderRadius: 20,
+  marginTop: 28,
+  elevation: 4,
+  shadowColor: '#164D29',
+  shadowOffset: {width: 0, height: 3},
+  shadowOpacity: 0.08,
+  shadowRadius: 7,
+  borderWidth: 1,
+  borderColor: '#EDF4ED',
+},
+
+deliveryCardTitle: {
+  fontSize: 18,
+  fontWeight: '800',
+  color: '#183D26',
+  marginBottom: 15,
+},
+
+deliveryRow: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginVertical: 11,
+},
+
+deliveryLabel: {
+  fontSize: 12,
+  color: '#879487',
+  flex: 1,
+},
+
+deliveryValue: {
+  fontSize: 12,
+  color: '#263B2B',
+  fontWeight: '700',
+  flex: 1,
+  textAlign: 'right',
+},
+
+earningsValue: {
+  fontSize: 16,
+  color: '#087A32',
+  fontWeight: '800',
+},
+
+bottomContainer: {
+  padding: 18,
+  backgroundColor: '#FFFFFF',
+  borderTopWidth: 1,
+  borderTopColor: '#EAF0EA',
+},
+
+confirmButton: {
+  backgroundColor: '#087A32',
+  padding: 17,
+  borderRadius: 15,
+  alignItems: 'center',
+  elevation: 3,
+},
+
+disabledButton: {
+  opacity: 0.6,
+},
+
+confirmButtonText: {
+  color: '#FFFFFF',
+  fontSize: 16,
+  fontWeight: '800',
+},
 });

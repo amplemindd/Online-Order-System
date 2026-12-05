@@ -13,6 +13,7 @@ import AnimatedPopup from '../components/AnimatedPopup';
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   ScrollView,
   StatusBar,
@@ -169,6 +170,32 @@ useEffect(() => {
 
   return unsubscribe;
 }, [navigation]);
+
+const fetchUnreadNotifications = async () => {
+  try {
+    const token = await AsyncStorage.getItem('riderToken');
+    if (!token) return;
+
+    const response = await apiRequest(
+      '/rider/notifications/unread-count',
+      {},
+      token,
+    );
+
+    setUnreadCount(Number(response.unreadCount || 0));
+  } catch (error) {
+    console.log('Unread notification count error:', error);
+  }
+};
+
+useEffect(() => {
+  fetchUnreadNotifications();
+
+  const interval = setInterval(fetchUnreadNotifications, 15000);
+
+  return () => clearInterval(interval);
+}, []);
+
    
 
   if (showNewOrder && selectedOrder) {
@@ -236,30 +263,6 @@ useEffect(() => {
     return <EarningsScreen onBack={() => setShowEarnings(false)} />;
   }
 
-const fetchUnreadNotifications = async () => {
-  try {
-    const token = await AsyncStorage.getItem('riderToken');
-    if (!token) return;
-
-    const response = await apiRequest(
-      '/rider/notifications/unread-count',
-      {},
-      token,
-    );
-
-    setUnreadCount(Number(response.unreadCount || 0));
-  } catch (error) {
-    console.log('Unread notification count error:', error);
-  }
-};
-
-useEffect(() => {
-  fetchUnreadNotifications();
-
-  const interval = setInterval(fetchUnreadNotifications, 15000);
-
-  return () => clearInterval(interval);
-}, []);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -299,7 +302,12 @@ useEffect(() => {
           <Text style={styles.welcome}>Hello, {riderName} 👋</Text>
           <Text style={styles.subtitle}>Ready to deliver?</Text>
 
-          <Text style={styles.deliveryImage}>🛵</Text>
+          <Image
+            source={require('../assets/images/rider-illustration.png')}
+            style={styles.deliveryImage}
+            resizeMode="contain"
+           />
+
         </View>
 
         {/* Statistics */}
@@ -383,9 +391,15 @@ useEffect(() => {
   availableOrders.map(order => (
     <View key={order.id} style={styles.orderCard}>
       <View style={styles.productImage}>
-        <Lucide name="shopping-basket" size={26} color="#00852B" />
-      </View>
-
+                    <Image
+                         source={require('../assets/images/basket.png')}
+                         style={{
+                         width: 85,
+                         height: 85,
+                         }}
+                         resizeMode="contain"
+                        />
+               </View>
       <View style={styles.orderInfo}>
         <Text style={styles.orderId}>Order #{order.id}</Text>
 
@@ -458,27 +472,27 @@ useEffect(() => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#00852B',
+    backgroundColor: '#F3F8F3',
   },
 
   scrollView: {
-    backgroundColor: '#F5F7F5',
+    backgroundColor: '#F3F8F3',
   },
 
   header: {
-    backgroundColor: '#00852B',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 45,
-    borderBottomLeftRadius: 25,
-    borderBottomRightRadius: 25,
+    backgroundColor: '#087A32',
+    paddingHorizontal: 22,
+    paddingTop: 15,
+    paddingBottom: 55,
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
   },
 
   headerTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 30,
+    marginBottom: 28,
   },
 
   headerRight: {
@@ -495,107 +509,124 @@ const styles = StyleSheet.create({
 
   welcome: {
     color: '#FFFFFF',
-    fontSize: 24,
-    fontWeight: 'bold',
+    fontSize: 27,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
 
   subtitle: {
-    color: '#E5F5E8',
+    color: '#D8F5DF',
     fontSize: 15,
-    marginTop: 5,
+    marginTop: 7,
+    fontWeight: '500',
   },
 
   deliveryImage: {
-    fontSize: 65,
-    textAlign: 'right',
-    marginTop: -15,
-    marginBottom: -10,
-  },
+  width: 245,
+  height: 170,
+  alignSelf: 'flex-end',
+  marginTop: -30,
+  marginBottom: -15,
+},
 
   statsContainer: {
     flexDirection: 'row',
-    marginHorizontal: 12,
-    marginTop: -28,
-    gap: 8,
+    marginHorizontal: 15,
+    marginTop: -32,
+    gap: 10,
   },
 
   statCard: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    paddingVertical: 15,
-    borderRadius: 13,
+    paddingVertical: 17,
+    paddingHorizontal: 5,
+    borderRadius: 18,
     alignItems: 'center',
-    elevation: 3,
+    elevation: 5,
+    shadowColor: '#164D29',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.10,
+    shadowRadius: 7,
   },
 
-notificationBadge: {
-  position: 'absolute',
-  top: -5,
-  right: -7,
-  backgroundColor: '#FF3B30',
-  minWidth: 17,
-  height: 17,
-  borderRadius: 9,
-  alignItems: 'center',
-  justifyContent: 'center',
-  paddingHorizontal: 3,
-},
-notificationBadgeText: {
-  color: '#FFFFFF',
-  fontSize: 10,
-  fontWeight: 'bold',
-},
+  notificationBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -7,
+    backgroundColor: '#FF3B30',
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+
+  notificationBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
 
   onlineLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 13,
   },
 
   onlineIcon: {
-    width: 45,
-    height: 45,
-    borderRadius: 25,
-    backgroundColor: '#E8F5E9',
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
 
   statIcon: {
-    color: '#00852B',
+    color: '#087A32',
     fontSize: 17,
   },
 
   statValue: {
     fontSize: 19,
-    fontWeight: 'bold',
-    color: '#222222',
-    marginVertical: 5,
+    fontWeight: '800',
+    color: '#183D26',
+    marginVertical: 7,
   },
 
   statLabel: {
     fontSize: 10,
-    color: '#666666',
+    color: '#758477',
+    fontWeight: '600',
   },
 
   onlineCard: {
-    backgroundColor: '#00852B',
-    margin: 15,
-    padding: 17,
-    borderRadius: 15,
+    backgroundColor: '#087A32',
+    marginHorizontal: 16,
+    marginTop: 23,
+    marginBottom: 23,
+    padding: 18,
+    borderRadius: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    elevation: 4,
+    shadowColor: '#087A32',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 7,
   },
 
   onlineTitle: {
     color: '#FFFFFF',
-    fontSize: 19,
-    fontWeight: 'bold',
+    fontSize: 18,
+    fontWeight: '800',
   },
 
   onlineSubtitle: {
-    color: '#E5F5E8',
+    color: '#D8F5DF',
     fontSize: 12,
     marginTop: 5,
   },
@@ -603,93 +634,115 @@ notificationBadgeText: {
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginHorizontal: 18,
-    marginTop: 10,
-    marginBottom: 12,
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginTop: 5,
+    marginBottom: 15,
   },
 
   sectionTitle: {
-    fontSize: 19,
-    fontWeight: 'bold',
-    color: '#222222',
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#183D26',
   },
 
   viewAll: {
-    color: '#00852B',
-    fontWeight: '600',
+    color: '#087A32',
+    fontWeight: '700',
+    fontSize: 13,
   },
 
   orderCard: {
     backgroundColor: '#FFFFFF',
-    marginHorizontal: 15,
-    marginBottom: 12,
-    padding: 13,
-    borderRadius: 14,
+    marginHorizontal: 16,
+    marginBottom: 13,
+    padding: 15,
+    borderRadius: 18,
     flexDirection: 'row',
     alignItems: 'center',
-    elevation: 2,
+    elevation: 3,
+    shadowColor: '#164D29',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.07,
+    shadowRadius: 6,
+    borderWidth: 1,
+    borderColor: '#EDF4ED',
   },
 
   productImage: {
-    width: 55,
-    height: 55,
-    borderRadius: 12,
-    backgroundColor: '#E8F5E9',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  width: 70,
+  height: 70,
+  borderRadius: 16,
+  backgroundColor: '#E8F5E9',
+  justifyContent: 'center',
+  alignItems: 'center',
+  overflow: 'hidden',
+},
 
   orderInfo: {
     flex: 1,
+    marginLeft: 13,
   },
 
   orderId: {
     fontSize: 14,
-    fontWeight: 'bold',
-    color: '#222222',
+    fontWeight: '800',
+    color: '#183D26',
   },
 
   orderPrice: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#333333',
-    marginTop: 4,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#087A32',
+    marginTop: 5,
   },
 
   distance: {
-    color: '#666666',
+    color: '#78877A',
     fontSize: 12,
-    marginTop: 3,
+    marginTop: 4,
   },
 
   viewButton: {
-    backgroundColor: '#00852B',
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-    borderRadius: 20,
+    backgroundColor: '#087A32',
+    paddingHorizontal: 17,
+    paddingVertical: 10,
+    borderRadius: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
   },
 
   viewButtonText: {
     color: '#FFFFFF',
-    fontWeight: 'bold',
+    fontWeight: '700',
+    fontSize: 13,
   },
 
   bottomNav: {
     backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     justifyContent: 'space-around',
-    paddingVertical: 10,
+    paddingTop: 12,
+    paddingBottom: 10,
     borderTopWidth: 1,
-    borderTopColor: '#EEEEEE',
+    borderTopColor: '#EAF0EA',
+    elevation: 12,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
   },
 
   navItem: {
     alignItems: 'center',
+    gap: 4,
+    minWidth: 65,
   },
 
   activeNavIcon: {
     fontSize: 24,
-    color: '#00852B',
+    color: '#087A32',
   },
 
   navIcon: {
@@ -699,14 +752,16 @@ notificationBadgeText: {
 
   activeNavText: {
     fontSize: 12,
-    color: '#00852B',
-    fontWeight: 'bold',
+    color: '#087A32',
+    fontWeight: '800',
   },
 
   navText: {
     fontSize: 12,
-    color: '#555555',
+    color: '#8A948B',
+    fontWeight: '500',
   },
 });
+
 
 export default DashboardScreen;

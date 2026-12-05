@@ -159,60 +159,64 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   );
 };
 
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
-    paddingVertical: 0,
+    backgroundColor: '#F3F8F3',
   },
 
-  // Header - Same as Profile
   header: {
-    backgroundColor: '#0F7A44',
-    height: 60,
+    backgroundColor: '#087A32',
+    height: 65,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
   },
 
   backButton: {
-    width: 32,
-    height: 40,
+    width: 36,
+    height: 42,
     justifyContent: 'center',
     alignItems: 'flex-start',
   },
 
   headerTitle: {
     color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: 21,
+    fontWeight: '800',
   },
 
   dummySpace: {
-    width: 32,
+    width: 36,
   },
 
   settingsList: {
     backgroundColor: '#FFFFFF',
     marginHorizontal: 16,
-    marginTop: 16,
-    borderRadius: 10,
+    marginTop: 22,
+    borderRadius: 20,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#EAF2EA',
+    shadowColor: '#164D29',
+    shadowOffset: {width: 0, height: 3},
+    shadowOpacity: 0.08,
+    shadowRadius: 7,
+    elevation: 4,
   },
 
   item: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    minHeight: 68,
+    paddingVertical: 13,
+    paddingHorizontal: 17,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5EA',
+    borderBottomColor: '#EDF2ED',
   },
 
   itemLast: {
@@ -220,7 +224,7 @@ const styles = StyleSheet.create({
   },
 
   logoutItem: {
-    backgroundColor: '#FFF5F5',
+    backgroundColor: '#FFF8F8',
   },
 
   itemLeft: {
@@ -230,33 +234,34 @@ const styles = StyleSheet.create({
   },
 
   iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#F0F0F7',
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: '#EAF6ED',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 16,
+    marginRight: 15,
   },
 
   iconCircleLogout: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 13,
     backgroundColor: '#FFEBEE',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 16,
+    marginRight: 15,
   },
 
   itemText: {
-    fontSize: 17,
-    fontWeight: '500',
-    color: '#000000',
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#263B2B',
   },
 
   logoutText: {
-    color: '#FF3B30',
+    color: '#D9383A',
+    fontWeight: '700',
   },
 
   itemRight: {
@@ -270,8 +275,9 @@ const styles = StyleSheet.create({
   },
 
   rightText: {
-    fontSize: 17,
-    color: '#157544',
+    fontSize: 14,
+    color: '#087A32',
+    fontWeight: '600',
     marginRight: 8,
   },
 });

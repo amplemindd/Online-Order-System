@@ -81,129 +81,140 @@ const SupportScreen: React.FC<SupportScreenProps> = ({ onGoBack }) => {
   );
 };
 
-const styles = StyleSheet.create({
 
+const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#F3F8F3',
   },
 
   greenHeader: {
-    height: 60,
-    backgroundColor: '#0F7A44',
+    height: 65,
+    backgroundColor: '#087A32',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
   },
 
   backButton: {
-    width: 32,
-    height: 40,
+    width: 36,
+    height: 42,
     justifyContent: 'center',
     alignItems: 'flex-start',
   },
 
   headerTitle: {
     color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: 21,
+    fontWeight: '800',
     flex: 1,
     textAlign: 'center',
   },
 
   emptySpace: {
-    width: 32,
+    width: 36,
   },
 
   content: {
     flex: 1,
     alignItems: 'center',
-    paddingTop: 40,
+    paddingTop: 30,
+    paddingHorizontal: 16,
   },
 
   illustration: {
-    width: 260,
-    height: 260,
-    marginBottom: 20,
+    width: 250,
+    height: 250,
+    marginBottom: 18,
   },
 
   title: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#000000',
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#203B28',
     marginBottom: 8,
     textAlign: 'center',
   },
 
   subtitle: {
-    fontSize: 17,
-    color: '#8E8E93',
+    fontSize: 15,
+    color: '#718174',
     textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 32,
-    paddingHorizontal: 40,
+    lineHeight: 23,
+    marginBottom: 30,
+    paddingHorizontal: 25,
   },
 
   greenButton: {
-    backgroundColor: '#0F7A44',
+    backgroundColor: '#087A32',
     paddingVertical: 16,
-    paddingHorizontal: 32,
+    paddingHorizontal: 34,
     borderRadius: 30,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 28,
+    marginBottom: 30,
+    elevation: 3,
+    shadowColor: '#164D29',
+    shadowOffset: {width: 0, height: 3},
+    shadowOpacity: 0.18,
+    shadowRadius: 5,
   },
 
   buttonText: {
-    fontSize: 17,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
 
   orContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
-    width: '85%',
+    marginBottom: 18,
+    width: '90%',
   },
 
   orLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#D1D1D6',
+    backgroundColor: '#DCE8DC',
   },
 
   orText: {
-    color: '#8E8E93',
+    color: '#849184',
     fontSize: 14,
-    marginHorizontal: 12,
+    fontWeight: '600',
+    marginHorizontal: 14,
   },
 
   callButton: {
     backgroundColor: '#FFFFFF',
     paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    width: '85%',
+    paddingHorizontal: 18,
+    borderRadius: 18,
+    width: '90%',
     flexDirection: 'row',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#E8F0E8',
+    shadowColor: '#164D29',
+    shadowOffset: {width: 0, height: 3},
+    shadowOpacity: 0.08,
+    shadowRadius: 7,
+    elevation: 3,
   },
 
   callIconContainer: {
     width: 48,
     height: 48,
-    borderRadius: 24,
-    backgroundColor: '#F0F0F7',
+    borderRadius: 15,
+    backgroundColor: '#EAF6ED',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 16,
+    marginRight: 15,
   },
 
   callTextContainer: {
@@ -211,16 +222,18 @@ const styles = StyleSheet.create({
   },
 
   callLabel: {
-    fontSize: 17,
-    color: '#8E8E93',
+    fontSize: 14,
+    color: '#849184',
+    marginBottom: 4,
+    fontWeight: '500',
   },
 
   phoneNumber: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#000000',
+    fontSize: 19,
+    fontWeight: '700',
+    color: '#203B28',
   },
-
 });
+
 
 export default SupportScreen;

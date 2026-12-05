@@ -48,6 +48,7 @@ const EarningsScreen: React.FC<EarningsScreenProps> = ({ onBack }) => {
   const [earnings, setEarnings] = useState<EarningsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [showDetails, setShowDetails] = useState(false);
 
   const formatCurrency = (amount: number) =>
     `₹${Number(amount || 0).toLocaleString('en-IN')}`;
@@ -167,20 +168,12 @@ const EarningsScreen: React.FC<EarningsScreenProps> = ({ onBack }) => {
         ) : (
           <>
             <View style={styles.earningsCard}>
-              <Text style={styles.earningsLabel}>Total Earnings</Text>
-
-              <Text style={styles.earningsAmount}>
-                {formatCurrency(earnings?.summary.totalEarnings || 0)}
-              </Text>
-
-              <View style={styles.earningsGrowth}>
-                <Lucide name="trending-up" size={16} color="#FFFFFF" />
-                <Text style={styles.earningsGrowthText}>
-                  Your earnings summary
+                <Text style={styles.earningsAmount}>
+                  {formatCurrency(earnings?.summary.totalEarnings || 0)}
                 </Text>
-              </View>
-            </View>
 
+                <Text style={styles.earningsLabel}>Total Earnings</Text>
+            </View>
             <View style={styles.chartCard}>
               <View style={styles.chartHeader}>
                 <Text style={styles.chartTitle}>Earnings Overview</Text>
@@ -218,31 +211,33 @@ const EarningsScreen: React.FC<EarningsScreenProps> = ({ onBack }) => {
 
             <View style={styles.statsContainer}>
               <View style={styles.statsCard}>
-                <View style={styles.statsIcon}>
-                  <Lucide name="package-check" size={22} color="#00852B" />
-                </View>
+                 <Text style={styles.statsLabel}>Total Orders</Text>
 
-                <Text style={styles.statsValue}>
-                  {earnings?.summary.totalOrders || 0}
-                </Text>
+              <Text style={styles.statsValue}>
+               {earnings?.summary.totalOrders || 0}
+              </Text>
+             </View>
 
-                <Text style={styles.statsLabel}>Total Orders</Text>
-              </View>
+             <View style={styles.statsCard}>
+                <Text style={styles.statsLabel}>Avg per Order</Text>
 
-              <View style={styles.statsCard}>
-                <View style={styles.statsIcon}>
-                  <Lucide name="indian-rupee" size={22} color="#00852B" />
-                </View>
-
-                <Text style={styles.statsValue}>
-                  {formatCurrency(earnings?.summary.averageEarning || 0)}
-                </Text>
-
-                <Text style={styles.statsLabel}>Average per Order</Text>
-              </View>
+              <Text style={styles.statsValue}>
+               {formatCurrency(earnings?.summary.averageEarning || 0)}
+              </Text>
+             </View>
             </View>
 
-            <View style={styles.transactionSection}>
+             <TouchableOpacity
+              style={styles.viewDetailsButton}
+              onPress={() => setShowDetails(!showDetails)}
+             >
+              <Text style={styles.viewDetailsText}>
+               {showDetails ? 'Hide Details' : 'View Details'}
+              </Text>
+             </TouchableOpacity>
+
+             {showDetails && (
+               <View style={styles.transactionSection}>
               <View style={styles.transactionHeader}>
                 <Text style={styles.transactionTitle}>
                   Recent Transactions
@@ -280,6 +275,8 @@ const EarningsScreen: React.FC<EarningsScreenProps> = ({ onBack }) => {
                 </View>
               )}
             </View>
+          )}
+
           </>
         )}
       </ScrollView>
@@ -290,11 +287,11 @@ const EarningsScreen: React.FC<EarningsScreenProps> = ({ onBack }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F7F5',
+    backgroundColor: '#FFFFFF',
   },
 
   scrollContent: {
-    paddingBottom: 20,
+    paddingBottom: 25,
   },
 
   header: {
@@ -302,21 +299,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 15,
+    paddingVertical: 17,
     backgroundColor: '#FFFFFF',
   },
 
   headerTitle: {
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: 'bold',
-    color: '#222222',
+    color: '#17251B',
   },
 
   filterContainer: {
     flexDirection: 'row',
-    backgroundColor: '#EEEEEE',
-    marginHorizontal: 18,
-    marginTop: 18,
+    backgroundColor: '#F0F2F0',
+    marginHorizontal: 20,
+    marginTop: 12,
     padding: 4,
     borderRadius: 25,
   },
@@ -329,12 +326,12 @@ const styles = StyleSheet.create({
   },
 
   activeFilter: {
-    backgroundColor: '#00852B',
+    backgroundColor: '#079638',
   },
 
   filterText: {
     fontSize: 14,
-    color: '#555555',
+    color: '#303830',
     fontWeight: '500',
   },
 
@@ -344,32 +341,31 @@ const styles = StyleSheet.create({
   },
 
   earningsCard: {
-    backgroundColor: '#00852B',
-    marginHorizontal: 18,
-    marginTop: 20,
-    padding: 22,
-    borderRadius: 18,
-    elevation: 3,
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 20,
+    marginTop: 24,
+    paddingVertical: 12,
+    alignItems: 'center',
   },
 
   earningsLabel: {
-    color: '#E5F5E8',
-    fontSize: 15,
+    color: '#222222',
+    fontSize: 16,
     fontWeight: '500',
+    marginTop: 7,
   },
 
   earningsAmount: {
-    color: '#FFFFFF',
+    color: '#17251B',
     fontSize: 34,
     fontWeight: 'bold',
-    marginTop: 8,
   },
 
   earningsGrowth: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 10,
-    gap: 6,
+    gap: 7,
   },
 
   earningsGrowthText: {
@@ -379,11 +375,14 @@ const styles = StyleSheet.create({
 
   chartCard: {
     backgroundColor: '#FFFFFF',
-    marginHorizontal: 18,
-    marginTop: 18,
-    padding: 18,
-    borderRadius: 16,
-    elevation: 2,
+    marginHorizontal: 20,
+    marginTop: 15,
+    paddingTop: 15,
+    paddingBottom: 18,
+    borderRadius: 0,
+    borderTopWidth: 1,
+    borderTopColor: '#E9EDE9',
+    elevation: 0,
   },
 
   chartHeader: {
@@ -395,12 +394,13 @@ const styles = StyleSheet.create({
   chartTitle: {
     fontSize: 17,
     fontWeight: 'bold',
-    color: '#222222',
+    color: '#203B28',
   },
 
   chartSubtitle: {
     fontSize: 12,
-    color: '#888888',
+    color: '#087A32',
+    fontWeight: '600',
   },
 
   chart: {
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     alignItems: 'flex-end',
     height: 140,
-    marginTop: 20,
+    marginTop: 12,
   },
 
   chartColumn: {
@@ -418,88 +418,106 @@ const styles = StyleSheet.create({
   },
 
   bar: {
-    width: 18,
-    backgroundColor: '#00852B',
-    borderRadius: 6,
+    width: 21,
+    backgroundColor: '#16A33A',
+    borderRadius: 2,
   },
 
   chartDay: {
     fontSize: 11,
-    color: '#666666',
-    marginTop: 8,
+    color: '#737B73',
+    marginTop: 9,
   },
 
   statsContainer: {
-    flexDirection: 'row',
-    marginHorizontal: 18,
-    marginTop: 18,
-    gap: 12,
+    flexDirection: 'column',
+    marginHorizontal: 20,
+    marginTop: 5,
+    borderTopWidth: 1,
+    borderTopColor: '#E9EDE9',
   },
 
   statsCard: {
-    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 15,
-    elevation: 2,
+    paddingVertical: 17,
+    paddingHorizontal: 4,
+    borderRadius: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E9EDE9',
+    elevation: 0,
   },
 
   statsIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: '#E8F5E9',
-    justifyContent: 'center',
-    alignItems: 'center',
+    width: 0,
+    height: 0,
   },
 
   statsValue: {
-    fontSize: 22,
+    fontSize: 17,
     fontWeight: 'bold',
-    color: '#222222',
-    marginTop: 12,
+    color: '#17251B',
   },
 
   statsLabel: {
-    fontSize: 12,
-    color: '#777777',
-    marginTop: 4,
+    fontSize: 16,
+    color: '#222222',
+    fontWeight: '500',
+  },
+
+  viewDetailsButton: {
+    backgroundColor: '#078C35',
+    marginHorizontal: 20,
+    marginTop: 22,
+    paddingVertical: 14,
+    borderRadius: 13,
+    alignItems: 'center',
+    elevation: 2,
+  },
+
+  viewDetailsText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
 
   transactionSection: {
-    marginHorizontal: 18,
+    marginHorizontal: 20,
     marginTop: 22,
-    marginBottom: 25,
+    marginBottom: 20,
   },
 
   transactionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 14,
   },
 
   transactionTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: 'bold',
-    color: '#222222',
+    color: '#203B28',
   },
 
   transactionCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7FAF7',
     padding: 14,
     borderRadius: 13,
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 10,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#EDF1ED',
   },
 
   transactionIcon: {
     width: 42,
     height: 42,
     borderRadius: 12,
-    backgroundColor: '#E8F5E9',
+    backgroundColor: '#EAF6ED',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -512,50 +530,52 @@ const styles = StyleSheet.create({
   transactionId: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#222222',
+    color: '#203B28',
   },
 
   transactionDate: {
     fontSize: 11,
-    color: '#888888',
-    marginTop: 4,
+    color: '#819084',
+    marginTop: 5,
   },
 
   transactionAmount: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: '#00852B',
+    color: '#087A32',
   },
 
   loadingContainer: {
-    padding: 60,
+    padding: 65,
     alignItems: 'center',
   },
 
   loadingText: {
-    marginTop: 12,
-    color: '#666666',
+    marginTop: 13,
+    color: '#647568',
+    fontSize: 14,
   },
 
   messageCard: {
     backgroundColor: '#FFFFFF',
     margin: 18,
-    padding: 22,
-    borderRadius: 15,
+    padding: 24,
+    borderRadius: 17,
     alignItems: 'center',
   },
 
   errorText: {
     color: '#D32F2F',
     textAlign: 'center',
+    fontSize: 14,
   },
 
   retryButton: {
-    backgroundColor: '#00852B',
-    paddingHorizontal: 25,
-    paddingVertical: 10,
-    borderRadius: 20,
-    marginTop: 15,
+    backgroundColor: '#087A32',
+    paddingHorizontal: 27,
+    paddingVertical: 11,
+    borderRadius: 12,
+    marginTop: 17,
   },
 
   retryText: {
@@ -570,16 +590,18 @@ const styles = StyleSheet.create({
   },
 
   emptyTransactions: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
+    backgroundColor: '#F7FAF7',
+    padding: 22,
     borderRadius: 13,
     alignItems: 'center',
   },
 
   emptyText: {
-    color: '#888888',
+    color: '#819084',
     fontSize: 13,
+    textAlign: 'center',
   },
 });
+
 
 export default EarningsScreen;

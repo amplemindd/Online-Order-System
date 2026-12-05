@@ -244,13 +244,13 @@ const OrderDetailsScreen: React.FC<OrderDetailsScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F7F5',
+    backgroundColor: '#F3F8F3',
   },
 
   header: {
-    backgroundColor: '#00852B',
+    backgroundColor: '#087A32',
     paddingHorizontal: 20,
-    paddingTop: 15,
+    paddingTop: 16,
     paddingBottom: 25,
     borderBottomLeftRadius: 22,
     borderBottomRightRadius: 22,
@@ -258,39 +258,43 @@ const styles = StyleSheet.create({
 
   backButton: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 15,
+    fontWeight: '600',
     marginBottom: 18,
   },
 
   headerTitle: {
     color: '#FFFFFF',
-    fontSize: 23,
-    fontWeight: 'bold',
+    fontSize: 24,
+    fontWeight: '800',
   },
 
   orderId: {
-    color: '#E5F5E8',
+    color: '#DDF2E2',
     fontSize: 13,
-    marginTop: 6,
+    marginTop: 7,
   },
 
   statusCard: {
     backgroundColor: '#FFFFFF',
     margin: 16,
-    padding: 18,
-    borderRadius: 14,
-    elevation: 2,
+    padding: 19,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E8F0E8',
+    elevation: 3,
   },
 
   statusLabel: {
     fontSize: 11,
-    color: '#888888',
-    fontWeight: 'bold',
+    color: '#849184',
+    fontWeight: '800',
+    letterSpacing: 1,
   },
 
   statusValue: {
     fontSize: 17,
-    color: '#00852B',
+    color: '#087A32',
     fontWeight: 'bold',
     marginTop: 10,
   },
@@ -302,328 +306,336 @@ const styles = StyleSheet.create({
   },
 
   statusStep: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  marginTop: 15,
-},
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 15,
+  },
 
-completedDot: {
-  width: 26,
-  height: 26,
-  borderRadius: 13,
-  backgroundColor: '#16834A',
-  justifyContent: 'center',
-  alignItems: 'center',
-},
+  completedDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#087A32',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 
-checkMark: {
-  color: '#FFFFFF',
-  fontSize: 15,
-  fontWeight: 'bold',
-},
+  checkMark: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: 'bold',
+  },
 
-pendingDot: {
-  width: 26,
-  height: 26,
-  borderRadius: 13,
-  borderWidth: 2,
-  borderColor: '#C9D8CC',
-  backgroundColor: '#FFFFFF',
-},
+  pendingDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: '#C9D8CC',
+    backgroundColor: '#FFFFFF',
+  },
 
-statusLine: {
-  height: 22,
-  borderLeftWidth: 2,
-  borderStyle: 'dashed',
-  borderColor: '#C9D8CC',
-  marginLeft: 12,
-},
+  statusLine: {
+    height: 22,
+    borderLeftWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: '#C9D8CC',
+    marginLeft: 13,
+  },
 
-statusTextContainer: {
-  marginLeft: 12,
-  flex: 1,
-},
+  statusTextContainer: {
+    marginLeft: 13,
+    flex: 1,
+  },
 
-statusTitle: {
-  fontSize: 14,
-  fontWeight: 'bold',
-  color: '#16834A',
-},
+  statusTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#087A32',
+  },
 
-pendingTitle: {
-  fontSize: 14,
-  fontWeight: '600',
-  color: '#777777',
-},
+  pendingTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#718174',
+  },
 
-statusSubtitle: {
-  fontSize: 11,
-  color: '#888888',
-  marginTop: 3,
-},
+  statusSubtitle: {
+    fontSize: 11,
+    color: '#849184',
+    marginTop: 4,
+    lineHeight: 16,
+  },
 
   infoCard: {
-  backgroundColor: '#FFFFFF',
-  marginHorizontal: 16,
-  marginBottom: 14,
-  padding: 18,
-  borderRadius: 14,
-  elevation: 2,
-},
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 16,
+    marginBottom: 14,
+    padding: 18,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E8F0E8',
+    elevation: 3,
+  },
 
-sectionTitle: {
-  fontSize: 16,
-  fontWeight: 'bold',
-  color: '#222222',
-  marginBottom: 16,
-},
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#203B28',
+    marginBottom: 16,
+  },
 
-locationRow: {
-  flexDirection: 'row',
-  alignItems: 'flex-start',
-},
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
 
-pickupIcon: {
-  fontSize: 23,
-  marginRight: 13,
-},
+  pickupIcon: {
+    fontSize: 23,
+    marginRight: 13,
+  },
 
-deliveryIcon: {
-  fontSize: 23,
-  marginRight: 13,
-},
+  deliveryIcon: {
+    fontSize: 23,
+    marginRight: 13,
+  },
 
-locationDetails: {
-  flex: 1,
-},
+  locationDetails: {
+    flex: 1,
+  },
 
-locationName: {
-  fontSize: 15,
-  fontWeight: 'bold',
-  color: '#222222',
-},
+  locationName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#203B28',
+  },
 
-locationAddress: {
-  fontSize: 13,
-  color: '#666666',
-  marginTop: 5,
-},
+  locationAddress: {
+    fontSize: 13,
+    color: '#647267',
+    marginTop: 5,
+    lineHeight: 19,
+  },
 
-locationExtra: {
-  fontSize: 12,
-  color: '#888888',
-  marginTop: 7,
-},
+  locationExtra: {
+    fontSize: 12,
+    color: '#849184',
+    marginTop: 7,
+  },
 
-customerRow: {
-  flexDirection: 'row',
-  alignItems: 'center',
-},
+  customerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
 
-customerAvatar: {
-  width: 45,
-  height: 45,
-  borderRadius: 25,
-  backgroundColor: '#E8F5E9',
-  justifyContent: 'center',
-  alignItems: 'center',
-  marginRight: 12,
-},
+  customerAvatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    backgroundColor: '#EAF6ED',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
 
-avatarText: {
-  color: '#00852B',
-  fontSize: 16,
-  fontWeight: 'bold',
-},
+  avatarText: {
+    color: '#087A32',
+    fontSize: 16,
+    fontWeight: '800',
+  },
 
-customerInfo: {
-  flex: 1,
-},
+  customerInfo: {
+    flex: 1,
+  },
 
-customerName: {
-  fontSize: 14,
-  fontWeight: 'bold',
-  color: '#222222',
-},
+  customerName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#203B28',
+  },
 
-customerPhone: {
-  fontSize: 12,
-  color: '#777777',
-  marginTop: 5,
-},
+  customerPhone: {
+    fontSize: 12,
+    color: '#849184',
+    marginTop: 5,
+  },
 
-callButton: {
-  backgroundColor: '#E8F5E9',
-  paddingHorizontal: 13,
-  paddingVertical: 9,
-  borderRadius: 20,
-},
+  callButton: {
+    backgroundColor: '#EAF6ED',
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 20,
+  },
 
-callButtonText: {
-  color: '#00852B',
-  fontSize: 12,
-  fontWeight: 'bold',
-},
+  callButtonText: {
+    color: '#087A32',
+    fontSize: 12,
+    fontWeight: '700',
+  },
 
-itemsHeader: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-},
+  itemsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
 
-itemCount: {
-  fontSize: 12,
-  color: '#00852B',
-  fontWeight: 'bold',
-  backgroundColor: '#E8F5E9',
-  paddingHorizontal: 10,
-  paddingVertical: 5,
-  borderRadius: 12,
-},
+  itemCount: {
+    fontSize: 12,
+    color: '#087A32',
+    fontWeight: '700',
+    backgroundColor: '#EAF6ED',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
 
-itemRow: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  paddingVertical: 10,
-},
+  itemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 11,
+  },
 
-itemImage: {
-  width: 48,
-  height: 48,
-  borderRadius: 10,
-  backgroundColor: '#F5F7F5',
-  justifyContent: 'center',
-  alignItems: 'center',
-  marginRight: 12,
-},
+  itemImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 13,
+    backgroundColor: '#F3F8F3',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
 
-itemEmoji: {
-  fontSize: 25,
-},
+  itemEmoji: {
+    fontSize: 25,
+  },
 
-itemInfo: {
-  flex: 1,
-},
+  itemInfo: {
+    flex: 1,
+  },
 
-itemName: {
-  fontSize: 14,
-  fontWeight: 'bold',
-  color: '#222222',
-},
+  itemName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#203B28',
+  },
 
-itemQuantity: {
-  fontSize: 12,
-  color: '#777777',
-  marginTop: 5,
-},
+  itemQuantity: {
+    fontSize: 12,
+    color: '#849184',
+    marginTop: 5,
+  },
 
-itemPrice: {
-  fontSize: 14,
-  fontWeight: 'bold',
-  color: '#222222',
-},
+  itemPrice: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#203B28',
+  },
 
-itemDivider: {
-  height: 1,
-  backgroundColor: '#EEEEEE',
-},
+  itemDivider: {
+    height: 1,
+    backgroundColor: '#EDF2ED',
+  },
 
-paymentRow: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  marginVertical: 8,
-},
+  paymentRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginVertical: 9,
+  },
 
-paymentLabel: {
-  fontSize: 13,
-  color: '#777777',
-},
+  paymentLabel: {
+    fontSize: 13,
+    color: '#718174',
+  },
 
-paymentValue: {
-  fontSize: 13,
-  color: '#333333',
-  fontWeight: '600',
-},
+  paymentValue: {
+    fontSize: 13,
+    color: '#203B28',
+    fontWeight: '700',
+  },
 
-discountValue: {
-  fontSize: 13,
-  color: '#16834A',
-  fontWeight: '600',
-},
+  discountValue: {
+    fontSize: 13,
+    color: '#087A32',
+    fontWeight: '600',
+  },
 
-paymentDivider: {
-  height: 1,
-  backgroundColor: '#EEEEEE',
-  marginVertical: 12,
-},
+  paymentDivider: {
+    height: 1,
+    backgroundColor: '#EDF2ED',
+    marginVertical: 12,
+  },
 
-totalLabel: {
-  fontSize: 14,
-  color: '#222222',
-  fontWeight: 'bold',
-},
+  totalLabel: {
+    fontSize: 14,
+    color: '#203B28',
+    fontWeight: 'bold',
+  },
 
-totalValue: {
-  fontSize: 15,
-  color: '#222222',
-  fontWeight: 'bold',
-},
+  totalValue: {
+    fontSize: 15,
+    color: '#087A32',
+    fontWeight: 'bold',
+  },
 
-paymentMethod: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  marginTop: 15,
-  paddingTop: 12,
-  borderTopWidth: 1,
-  borderTopColor: '#EEEEEE',
-},
+  paymentMethod: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 15,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#EDF2ED',
+  },
 
-paymentMethodValue: {
-  fontSize: 12,
-  color: '#00852B',
-  fontWeight: 'bold',
-},
+  paymentMethodValue: {
+    fontSize: 12,
+    color: '#087A32',
+    fontWeight: 'bold',
+  },
 
-riderEarningCard: {
-  backgroundColor: '#E8F5E9',
-  padding: 14,
-  borderRadius: 10,
-  marginTop: 18,
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-},
+  riderEarningCard: {
+    backgroundColor: '#EAF6ED',
+    padding: 14,
+    borderRadius: 12,
+    marginTop: 18,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
 
-riderEarningLabel: {
-  fontSize: 13,
-  color: '#333333',
-  fontWeight: '600',
-},
+  riderEarningLabel: {
+    fontSize: 13,
+    color: '#203B28',
+    fontWeight: '600',
+  },
 
-riderEarningValue: {
-  fontSize: 20,
-  color: '#00852B',
-  fontWeight: 'bold',
-},
+  riderEarningValue: {
+    fontSize: 20,
+    color: '#087A32',
+    fontWeight: 'bold',
+  },
 
   bottomContainer: {
     backgroundColor: '#FFFFFF',
-    padding: 15,
-    elevation: 5,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    elevation: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E8F0E8',
   },
 
   navigateButton: {
-    backgroundColor: '#00852B',
+    backgroundColor: '#087A32',
     padding: 16,
-    borderRadius: 12,
+    borderRadius: 15,
     alignItems: 'center',
   },
 
   navigateButtonText: {
     color: '#FFFFFF',
     fontSize: 15,
-    fontWeight: 'bold',
+    fontWeight: '800',
   },
 });
+
 
 export default OrderDetailsScreen;

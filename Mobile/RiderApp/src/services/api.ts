@@ -1,6 +1,5 @@
 
-const API_BASE_URL = 'http://127.0.0.1:5000/api';
-
+const API_BASE_URL = 'https://online-order-system-1.onrender.com/api';
 
 export const apiRequest = async (
   endpoint: string,
