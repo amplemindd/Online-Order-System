@@ -779,13 +779,6 @@ const Home: React.FC = () => {
     return searchableText.includes(searchQuery.trim().toLowerCase());
   });
 
-    if (keyword.trim() === '') {
-      Alert.alert('Search', 'Please enter a keyword.');
-      return;
-    }
-
-    Alert.alert('Search', `Searching for: ${keyword}`);
-  };
 
   const handleMenuItem = (item: string): void => {
     if (item === 'Pages') {

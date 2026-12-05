@@ -8,7 +8,6 @@ import {
   StyleSheet,
   ScrollView,
   Modal,
-  Alert,
   ActivityIndicator,
   TextInput,
 } from 'react-native';
@@ -17,7 +16,6 @@ import MaterialIcons from '@react-native-vector-icons/material-icons';
 import { Product, useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 
-const API_BASE_URL = 'https://online-order-system-1.onrender.com';
 import { fetchProducts } from './services/ProductService';
 
 type ApiProduct = {
@@ -38,11 +36,12 @@ type ApiProduct = {
 
 type ProductsProps = {
   categoryName?: string | null;
+  categoryId?: number | string | null;
   onBack?: () => void;
   onProductPress?: (product: ApiProduct & Product) => void;
 };
 
-const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPress }) => {
+const Products: React.FC<ProductsProps> = ({ categoryName, categoryId, onBack, onProductPress }) => {
   const { addToCart, increaseQuantity, decreaseQuantity, cartItems, cartCount } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
 
@@ -54,6 +53,7 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
     useState<Product | null>(null);
 
   const [selectedSize, setSelectedSize] = useState('Medium');
+  const [quantity, setQuantity] = useState(1);
 
   // Product filtering and sorting
   const [activeCategory, setActiveCategory] = useState<string>(
@@ -75,7 +75,7 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
       setLoading(true);
       setError('');
 
-      const data = await fetchProductsFromService();
+      const data = await fetchProducts();
       setProducts(data || []);
     } catch (err) {
       console.error('Unable to load products:', err);
@@ -358,7 +358,6 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
       {!loading && !error && (
         <View style={styles.productGrid}>
           {sortedProducts.map(product => (
-          {filteredProducts.map(product => (
               <View style={styles.productCard} key={product.id}>
                 {/* Product image */}
                 <TouchableOpacity
@@ -455,7 +454,7 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
               </View>
             ))}
 
-          {filteredProducts.length === 0 && (
+          {sortedProducts.length === 0 && (
             <Text style={styles.emptyText}>No products available.</Text>
           )}
         </View>

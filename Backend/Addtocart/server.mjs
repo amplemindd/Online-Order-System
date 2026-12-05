@@ -16,6 +16,7 @@ import { initializePricingDatabase } from "./pricingDb.js";
 import addressRoutes from "./addressRoutes.js";
 import { upload } from "./cloudinary.js";
 import { google } from "googleapis";
+import customerNotificationRoutes from "./customerNotificationRoutes.js";
 
 dotenv.config({ path: new URL("../.env", import.meta.url) });
 
@@ -70,7 +71,7 @@ app.use("/uploads", express.static(uploadDir));
 app.use("/api", orderRoutes);
 app.use("/api", pricingRoutes);
 app.use("/api", addressRoutes);
-
+app.use("/api", customerNotificationRoutes);
 // ==========================================
 // GMAIL API OAUTH AUTHENTICATION
 // ==========================================
