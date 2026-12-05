@@ -1,111 +1,3 @@
-// import React from 'react';
-// import {
-//   View,
-//   Image,
-//   TextInput,
-//   TouchableOpacity,
-//   Text,
-//   StyleSheet,
-// } from 'react-native';
-
-// type Props = {
-//   onMenuPress?: () => void;
-// };
-
-// const Navbar: React.FC<Props> = ({ onMenuPress }) => {
-//   return (
-//     <View style={styles.navbar}>
-//       {/* Logo (left side) */}
-//       <Image
-//         source={require('../assets/images/logo.jpg')}
-//         style={styles.logo}
-//         resizeMode="contain"
-//       />
-
-//       {/* Search Bar (middle) */}
-//       <View style={styles.searchBox}>
-//         <TextInput
-//           placeholder="ENTER YOUR KEYWORD"
-//           placeholderTextColor="#AAAAAA"
-//           style={styles.input}
-//         />
-
-//         <TouchableOpacity onPress={() => {}} activeOpacity={0.7}>
-//           <Text style={styles.searchIcon}>⌕</Text>
-//         </TouchableOpacity>
-//       </View>
-
-//       {/* Hamburger Icon (right side) */}
-//       <TouchableOpacity
-//         style={styles.menuButton}
-//         onPress={onMenuPress}
-//         activeOpacity={0.6}
-//         hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
-//       >
-//         <Text style={styles.menuIcon}>☰</Text>
-//       </TouchableOpacity>
-//     </View>
-//   );
-// };
-
-// const styles = StyleSheet.create({
-//   navbar: {
-//     height: 58,
-//     backgroundColor: '#FFFFFF',
-//     flexDirection: 'row',
-//     alignItems: 'center',
-//     paddingHorizontal: 12,
-//     gap: 10,
-//     elevation: 3,
-//   },
-
-//   logo: {
-//     width: 100,
-//     height: 38,
-//   },
-
-//   searchBox: {
-//     flex: 1,
-//     height: 40,
-//     backgroundColor: '#F3F3F5',
-//     borderRadius: 25,
-//     flexDirection: 'row',
-//     alignItems: 'center',
-//     paddingHorizontal: 12,
-//   },
-
-//   input: {
-//     flex: 1,
-//     fontSize: 9,
-//     paddingVertical: 0,
-//     color: '#333333',
-//   },
-
-//   searchIcon: {
-//     fontSize: 25,
-//     color: '#16845C',
-//     fontWeight: 'bold',
-//   },
-
-//   menuButton: {
-//     width: 40,
-//     height: 40,
-//     alignItems: 'center',
-//     justifyContent: 'center',
-//   },
-
-//   menuIcon: {
-//     fontSize: 24,
-//     color: '#111111',
-//   },
-// });
-
-// export default Navbar;
-
-
-
-
-
 
 import React, { useState } from 'react';
 import {
@@ -121,12 +13,13 @@ import {
 type Props = {
   onMenuPress?: () => void;
   onCategoryPress?: () => void;
+  onProfilePress?: () => void;
   onSearch?: (keyword: string) => void;
 };
 
 const Navbar: React.FC<Props> = ({
   onMenuPress,
-  onCategoryPress,
+  onProfilePress,
   onSearch,
 }) => {
   const [keyword, setKeyword] = useState('');
@@ -138,26 +31,28 @@ const Navbar: React.FC<Props> = ({
 
   return (
     <View style={styles.navbar}>
-      {/* New left-side category hamburger */}
+      {/* User Profile / Account */}
       <TouchableOpacity
-        style={styles.categoryButton}
-        onPress={onCategoryPress}
+        style={styles.profileButton}
+        onPress={onProfilePress}
         activeOpacity={0.6}
-        hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }}
         accessibilityRole="button"
-        accessibilityLabel="Open categories"
+        accessibilityLabel="Open user account"
       >
-        <Text style={styles.categoryIcon}>☰</Text>
+        <View style={styles.profileCircle}>
+          <View style={styles.profileHead} />
+          <View style={styles.profileBody} />
+        </View>
       </TouchableOpacity>
 
-      {/* Existing logo */}
+      {/* Logo */}
       <Image
         source={require('../assets/images/logo.jpg')}
         style={styles.logo}
         resizeMode="contain"
       />
 
-      {/* Existing search bar */}
+      {/* Search Bar */}
       <View style={styles.searchBox}>
         <TextInput
           placeholder="ENTER YOUR KEYWORD"
@@ -167,7 +62,6 @@ const Navbar: React.FC<Props> = ({
           onChangeText={setKeyword}
           returnKeyType="search"
           onSubmitEditing={handleSearch}
-          onEndEditing={() => {}}
           autoCapitalize="none"
           accessibilityLabel="Search products"
         />
@@ -184,7 +78,7 @@ const Navbar: React.FC<Props> = ({
         </TouchableOpacity>
       </View>
 
-      {/* Existing right-side hamburger */}
+      {/* Right-side Menu */}
       <TouchableOpacity
         style={styles.menuButton}
         onPress={onMenuPress}
@@ -211,21 +105,43 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
 
-  /* New left-side button */
-  categoryButton: {
-    width: 22,
+  profileButton: {
+    width: 30,
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
 
-  categoryIcon: {
-    fontSize: 17,
-    color: '#111111',
-  },
+  profileCircle: {
+  width: 27,
+  height: 27,
+  borderRadius: 14,
+  borderWidth: 1.8,
+  borderColor: '#000000',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  overflow: 'hidden',
+},
 
-  /* Existing logo styles */
+profileHead: {
+  width: 8,
+  height: 8,
+  borderRadius: 4,
+  backgroundColor: '#000000',
+  position: 'absolute',
+  top: 4,
+},
+
+profileBody: {
+  width: 16,
+  height: 9,
+  borderTopLeftRadius: 10,
+  borderTopRightRadius: 10,
+  backgroundColor: '#000000',
+  marginBottom: 2,
+},
+
   logo: {
     width: 94,
     height: 38,
@@ -281,7 +197,6 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
 
-  /* Existing right-side button styles */
   menuButton: {
     width: 30,
     height: 40,
