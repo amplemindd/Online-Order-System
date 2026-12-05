@@ -747,7 +747,7 @@ app.post(
         stock,
         pricingType,
         description,
-        goodFor,
+        good_for,
         topNutrients,
         netQuantity,
         shelfLife,
