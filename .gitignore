@@ -9,3 +9,4 @@ node_modules/
 # Firebase private credentials
 *service-account*.json
 *serviceAccount*.json
+Mobile/GreenBee.zip
