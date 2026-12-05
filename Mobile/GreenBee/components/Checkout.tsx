@@ -32,7 +32,9 @@ interface CheckoutProps {
   onBackToCart: () => void;
   onContinueShopping: () => void;
 }
+
 const API_URL = 'https://online-order-system-1.onrender.com/api';
+
 
 const Checkout: React.FC<CheckoutProps> = ({
   onBackToCart,
@@ -68,7 +70,9 @@ const Checkout: React.FC<CheckoutProps> = ({
   const [pricingError, setPricingError] = useState('');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState('');
+
   const [paymentMethod, setPaymentMethod] = useState <'cod' | 'online' | 'netbanking' > ('cod');
+
 
   const formatPrice = (price: number) => `₹${Number(price || 0).toFixed(2)}`;
   const finalTotal = Number(pricing?.grandTotal || 0);
@@ -435,6 +439,44 @@ const Checkout: React.FC<CheckoutProps> = ({
 
     // 1. CASH ON DELIVERY
     if (paymentMethod === 'cod') {
+    if (cartItems.length === 0) {
+      Alert.alert('Empty Cart', 'Please add products before checkout.');
+      return;
+    }
+
+    if (
+      !email.trim() ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+      !/^[0-9]{10}$/.test(phone) ||
+      !firstName.trim() ||
+      !lastName.trim() ||
+      !address.trim() ||
+      !city.trim() ||
+      !state.trim() ||
+      !/^[0-9]{6}$/.test(pincode)
+    ) {
+      Alert.alert(
+        'Invalid Information',
+        'Please enter valid contact and delivery details.',
+      );
+      return;
+    }
+
+    if (pricingLoading || !pricing || pricingError) {
+      Alert.alert('Pricing unavailable', pricingError || 'Please wait while your bill is calculated.');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const token = await getToken();
+
+      if (!token) {
+        Alert.alert('Login Required', 'Please login before placing an order.');
+        return;
+      }
+
       const response = await fetch(`${API_URL}/orders/cod`, {
         method: 'POST',
         headers: {
@@ -442,12 +484,34 @@ const Checkout: React.FC<CheckoutProps> = ({
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(orderPayload),
+        body: JSON.stringify({
+          customer: {
+            email: email.trim().toLowerCase(),
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            phone: phone.trim(),
+            address: address.trim(),
+            apartment: apartment.trim(),
+            city: city.trim(),
+            state: state.trim(),
+            postalCode: pincode.trim(),
+            country: 'India',
+          },
+          items: cartItems.map(item => ({
+            id: item.id,
+            quantity: item.quantity,
+            size: item.size || null,
+          })),
+          ...(appliedCoupon ? { couponCode: appliedCoupon } : {}),
+        }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
         throw new Error(data.message || 'Unable to place order.');
+        Alert.alert('Order Failed', data.message || 'Unable to place order.');
+        return;
       }
 
       Alert.alert(
@@ -563,6 +627,12 @@ const Checkout: React.FC<CheckoutProps> = ({
     setLoading(false);
   }
 };
+    } catch (error) {
+      Alert.alert('Connection Error', 'Unable to connect to the server.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <View style={styles.screen}>
@@ -1008,8 +1078,10 @@ const Checkout: React.FC<CheckoutProps> = ({
         </View>
 
         <Text style={styles.footerNote}>
+
   Secure payments powered by Razorpay. Choose your preferred payment method.
 </Text>
+
       </ScrollView>
 
       <View style={styles.bottomBar}>
@@ -1024,12 +1096,14 @@ const Checkout: React.FC<CheckoutProps> = ({
           disabled={loading || pricingLoading || !pricing || !!pricingError}
         >
           <Text style={styles.payButtonText}>
+
   {loading
     ? 'PROCESSING...'
     : pricingLoading
       ? 'CALCULATING...'
       : `PLACE ORDER · ${formatPrice(finalTotal)}`}
 </Text>
+
         </TouchableOpacity>
       </View>
     </View>

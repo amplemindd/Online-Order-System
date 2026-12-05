@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { CustomAlertHost, Alert } from './CustomAlert';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -17,6 +18,7 @@ import { Product, useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 
 const API_BASE_URL = 'https://online-order-system-1.onrender.com';
+import { fetchProducts } from './services/ProductService';
 
 type ApiProduct = {
   id: number;
@@ -28,6 +30,8 @@ type ApiProduct = {
   pricing_type?: string;
   category?: string;
   category_name?: string;
+  category_id?: number | string | null;
+  
   images?: Array<string | { image_path?: string; url?: string }>;
   [key: string]: any;
 };
@@ -50,8 +54,11 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
     useState<Product | null>(null);
 
   const [selectedSize, setSelectedSize] = useState('Medium');
-  const [quantity, setQuantity] = useState(1);
-  const [activeCategory, setActiveCategory] = useState<string>(categoryName || 'All');
+
+  // Product filtering and sorting
+  const [activeCategory, setActiveCategory] = useState<string>(
+    categoryName || 'All'
+  );
   const [filterVisible, setFilterVisible] = useState(false);
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -62,46 +69,141 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
     setActiveCategory(categoryName || 'All');
   }, [categoryName]);
 
+  // Load products through the shared ProductService
+  const loadProducts = async () => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const data = await fetchProductsFromService();
+      setProducts(data || []);
+    } catch (err) {
+      console.error('Unable to load products:', err);
+      setError('Unable to load products. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadProducts();
+  }, []);
+
   const getProductCategory = (product: Product) =>
-    String((product as any).category_name || (product as any).category || 'Other').trim();
+    String(
+      (product as any).category_name ||
+      (product as any).category ||
+      ''
+    ).trim();
 
   const getProductWeight = (product: Product) => {
-    const value = (product as any).weight ?? (product as any).net_weight ??
-      (product as any).quantity_label ?? (product as any).unit ?? (product as any).size ?? '';
+    const value =
+      (product as any).weight ??
+      (product as any).net_weight ??
+      (product as any).quantity_label ??
+      (product as any).unit ??
+      (product as any).size ??
+      '';
+
     return String(value).trim();
   };
 
-  // When this screen is opened for a specific category (e.g. Vegetables),
-  // keep the listing and its category filter limited to that category only.
-  const scopedProducts = categoryName
-    ? products.filter(product => getProductCategory(product).toLowerCase() === categoryName.trim().toLowerCase())
-    : products;
+  // Category ID and category name filtering
+  const scopedProducts = useMemo(() => {
+    return products.filter(product => {
+      const item = product as any;
+
+      if (categoryId !== undefined && categoryId !== null) {
+        const productCategoryId =
+          item.categoryId ?? item.category_id;
+
+        return String(productCategoryId) === String(categoryId);
+      }
+
+      if (categoryName) {
+        return (
+          getProductCategory(product).toLowerCase() ===
+          categoryName.trim().toLowerCase()
+        );
+      }
+
+      return true;
+    });
+  }, [products, categoryId, categoryName]);
 
   const categoryOptions = categoryName
     ? [categoryName]
-    : ['All', ...Array.from(new Set(products.map(getProductCategory).filter(Boolean)))];
+    : [
+        'All',
+        ...Array.from(
+          new Set(products.map(getProductCategory).filter(Boolean))
+        ),
+      ];
 
-  const weightOptions = ['All', ...Array.from(new Set(scopedProducts.map(getProductWeight).filter(Boolean)))];
+  const weightOptions = [
+    'All',
+    ...Array.from(
+      new Set(scopedProducts.map(getProductWeight).filter(Boolean))
+    ),
+  ];
 
-  const filteredProducts = scopedProducts.filter(product => {
-    const categoryMatches = !categoryName && activeCategory === 'All'
-      ? true
-      : getProductCategory(product).toLowerCase() === (categoryName || activeCategory).trim().toLowerCase();
-    const price = Number(product.price || 0);
-    const minMatches = minPrice.trim() === '' || price >= Number(minPrice);
-    const maxMatches = maxPrice.trim() === '' || price <= Number(maxPrice);
-    const productWeight = getProductWeight(product);
-    const weightMatches = selectedWeight === 'All' ||
-      productWeight.toLowerCase() === selectedWeight.toLowerCase();
-    return categoryMatches && minMatches && maxMatches && weightMatches;
-  });
+  // Price, weight and category filters
+  const filteredProducts = useMemo(() => {
+    return scopedProducts.filter(product => {
+      const categoryMatches =
+        categoryName || categoryId !== undefined && categoryId !== null
+          ? true
+          : activeCategory === 'All' ||
+            getProductCategory(product).toLowerCase() ===
+              activeCategory.toLowerCase();
 
-  const sortedProducts = [...filteredProducts].sort((a, b) => {
-    if (sortBy === 'Price: Low to High') return Number(a.price) - Number(b.price);
-    if (sortBy === 'Price: High to Low') return Number(b.price) - Number(a.price);
-    return 0;
-  });
+      const price = Number(product.price || 0);
 
+      const minMatches =
+        minPrice.trim() === '' || price >= Number(minPrice);
+
+      const maxMatches =
+        maxPrice.trim() === '' || price <= Number(maxPrice);
+
+      const productWeight = getProductWeight(product);
+
+      const weightMatches =
+        selectedWeight === 'All' ||
+        productWeight.toLowerCase() === selectedWeight.toLowerCase();
+
+      return (
+        categoryMatches &&
+        minMatches &&
+        maxMatches &&
+        weightMatches
+      );
+    });
+  }, [
+    scopedProducts,
+    categoryName,
+    categoryId,
+    activeCategory,
+    minPrice,
+    maxPrice,
+    selectedWeight,
+  ]);
+
+  // Sorting
+  const sortedProducts = useMemo(() => {
+    return [...filteredProducts].sort((a, b) => {
+      if (sortBy === 'Price: Low to High') {
+        return Number(a.price) - Number(b.price);
+      }
+
+      if (sortBy === 'Price: High to Low') {
+        return Number(b.price) - Number(a.price);
+      }
+
+      return 0;
+    });
+  }, [filteredProducts, sortBy]);
+
+  // Clear all filters
   const clearFilters = () => {
     setActiveCategory(categoryName || 'All');
     setMinPrice('');
@@ -110,74 +212,6 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
     setSortBy('Recommended');
   };
 
-  // Fetch products from backend
-  const fetchProducts = async () => {
-  try {
-    setLoading(true);
-    setError('');
-
-    console.log('API URL:', `${API_BASE_URL}/api/products`);
-
-    const response = await fetch(
-      `${API_BASE_URL}/api/products`,
-      {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-        },
-      },
-    );
-
-    console.log('API Status:', response.status);
-
-    const responseText = await response.text();
-
-    console.log('API Response:', responseText);
-
-    if (!response.ok) {
-      throw new Error(
-        `Server Error: ${response.status} - ${responseText}`,
-      );
-    }
-
-    const data = JSON.parse(responseText);
-
-    if (!data.success || !Array.isArray(data.products)) {
-      throw new Error('Invalid products API response.');
-    }
-
-    const formattedProducts: Product[] = data.products.map(
-      (item: ApiProduct) => ({
-        ...item,
-        id: item.id,
-        name: item.name,
-        price: Number(item.price),
-        image: item.image_path
-  ? {
-      uri: item.image_path.startsWith('http')
-        ? item.image_path
-        : `${API_BASE_URL}/${item.image_path.replace(/^\/+/, '')}`,
-    }
-  : require('../assets/images/apples-p.jpg'),
-      }),
-    );
-
-    setProducts(formattedProducts);
-  } catch (err) {
-    console.log('PRODUCT API ERROR:', err);
-
-    const errorMessage =
-      err instanceof Error ? err.message : String(err);
-
-    setError(errorMessage);
-  } finally {
-    setLoading(false);
-  }
-};
-
-  useEffect(() => {
-    fetchProducts();
-  }, []);
 
   // Check whether product is Banana
   const isBanana = (product: Product) =>
@@ -185,6 +219,12 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
 
   // Add product to cart
   const handleAddToCart = (product: Product) => {
+    const stock = Number((product as any).stock);
+    if ((product as any).stock !== undefined && stock <= 0) {
+      Alert.alert('Out of Stock', `${product.name} is currently unavailable.`);
+      return;
+    }
+
     if (isBanana(product)) {
       setSelectedProduct(product);
       setSelectedSize('Medium');
@@ -204,6 +244,15 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
   const handleBananaAddToCart = () => {
     if (!selectedProduct) return;
 
+    const stock = Number((selectedProduct as any).stock);
+    if ((selectedProduct as any).stock !== undefined && quantity > stock) {
+      Alert.alert(
+        'Insufficient Stock',
+        `Only ${stock} ${selectedProduct.name} available.`,
+      );
+      return;
+    }
+
     for (let i = 0; i < quantity; i++) {
       addToCart(selectedProduct, selectedSize);
     }
@@ -222,6 +271,7 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <CustomAlertHost />
       {/* Heading */}
       <View style={styles.headingContainer}>
         {onBack && <TouchableOpacity onPress={onBack} style={styles.backButton}><Text style={styles.backButtonText}>‹  Back</Text></TouchableOpacity>}
@@ -290,25 +340,25 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
           </Text>
         </View>
       )}
+{/* Error */}
+{!loading && error !== '' && (
+  <View style={styles.errorContainer}>
+    <Text style={styles.errorText}>{error}</Text>
 
-      {/* Error */}
-      {!loading && error !== '' && (
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>{error}</Text>
-
-          <TouchableOpacity
-            style={styles.retryButton}
-            onPress={fetchProducts}
-          >
-            <Text style={styles.addButtonText}>RETRY</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+    <TouchableOpacity
+      style={styles.retryButton}
+      onPress={loadProducts}
+    >
+      <Text style={styles.addButtonText}>RETRY</Text>
+    </TouchableOpacity>
+  </View>
+)}
 
       {/* Product Grid */}
       {!loading && !error && (
         <View style={styles.productGrid}>
           {sortedProducts.map(product => (
+          {filteredProducts.map(product => (
               <View style={styles.productCard} key={product.id}>
                 {/* Product image */}
                 <TouchableOpacity
@@ -371,8 +421,15 @@ const Products: React.FC<ProductsProps> = ({ categoryName, onBack, onProductPres
                           </TouchableOpacity>
                           <Text style={styles.stepperCount}>{itemQuantity}</Text>
                           <TouchableOpacity
-                            style={styles.stepperButton}
-                            onPress={() => addToCart(product, quantityItem.size)}
+                            style={[styles.stepperButton, styles.stepperPlusButton]}
+                            onPress={() => {
+                              const stock = Number((product as any).stock);
+                              if ((product as any).stock !== undefined && itemQuantity >= stock) {
+                                Alert.alert('Stock Limit', `Only ${stock} ${product.name} available.`);
+                                return;
+                              }
+                              addToCart(product, quantityItem.size);
+                            }}
                             activeOpacity={0.7}
                             accessibilityLabel={`Increase ${product.name} quantity`}
                           >
@@ -903,6 +960,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#FFFFFF',
+  },
+
+  stepperPlusButton: {
+    backgroundColor: '#238B45',
   },
 
   stepperCount: {
