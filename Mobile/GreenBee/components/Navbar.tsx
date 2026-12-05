@@ -1,3 +1,111 @@
+// import React from 'react';
+// import {
+//   View,
+//   Image,
+//   TextInput,
+//   TouchableOpacity,
+//   Text,
+//   StyleSheet,
+// } from 'react-native';
+
+// type Props = {
+//   onMenuPress?: () => void;
+// };
+
+// const Navbar: React.FC<Props> = ({ onMenuPress }) => {
+//   return (
+//     <View style={styles.navbar}>
+//       {/* Logo (left side) */}
+//       <Image
+//         source={require('../assets/images/logo.jpg')}
+//         style={styles.logo}
+//         resizeMode="contain"
+//       />
+
+//       {/* Search Bar (middle) */}
+//       <View style={styles.searchBox}>
+//         <TextInput
+//           placeholder="ENTER YOUR KEYWORD"
+//           placeholderTextColor="#AAAAAA"
+//           style={styles.input}
+//         />
+
+//         <TouchableOpacity onPress={() => {}} activeOpacity={0.7}>
+//           <Text style={styles.searchIcon}>⌕</Text>
+//         </TouchableOpacity>
+//       </View>
+
+//       {/* Hamburger Icon (right side) */}
+//       <TouchableOpacity
+//         style={styles.menuButton}
+//         onPress={onMenuPress}
+//         activeOpacity={0.6}
+//         hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+//       >
+//         <Text style={styles.menuIcon}>☰</Text>
+//       </TouchableOpacity>
+//     </View>
+//   );
+// };
+
+// const styles = StyleSheet.create({
+//   navbar: {
+//     height: 58,
+//     backgroundColor: '#FFFFFF',
+//     flexDirection: 'row',
+//     alignItems: 'center',
+//     paddingHorizontal: 12,
+//     gap: 10,
+//     elevation: 3,
+//   },
+
+//   logo: {
+//     width: 100,
+//     height: 38,
+//   },
+
+//   searchBox: {
+//     flex: 1,
+//     height: 40,
+//     backgroundColor: '#F3F3F5',
+//     borderRadius: 25,
+//     flexDirection: 'row',
+//     alignItems: 'center',
+//     paddingHorizontal: 12,
+//   },
+
+//   input: {
+//     flex: 1,
+//     fontSize: 9,
+//     paddingVertical: 0,
+//     color: '#333333',
+//   },
+
+//   searchIcon: {
+//     fontSize: 25,
+//     color: '#16845C',
+//     fontWeight: 'bold',
+//   },
+
+//   menuButton: {
+//     width: 40,
+//     height: 40,
+//     alignItems: 'center',
+//     justifyContent: 'center',
+//   },
+
+//   menuIcon: {
+//     fontSize: 24,
+//     color: '#111111',
+//   },
+// });
+
+// export default Navbar;
+
+
+
+
+
 
 import React, { useState } from 'react';
 import {
@@ -20,6 +128,7 @@ type Props = {
 const Navbar: React.FC<Props> = ({
   onMenuPress,
   onProfilePress,
+  onCategoryPress,
   onSearch,
 }) => {
   const [keyword, setKeyword] = useState('');
@@ -46,6 +155,19 @@ const Navbar: React.FC<Props> = ({
       </TouchableOpacity>
 
       {/* Logo */}
+      {/* New left-side category hamburger */}
+      <TouchableOpacity
+        style={styles.categoryButton}
+        onPress={onCategoryPress}
+        activeOpacity={0.6}
+        hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }}
+        accessibilityRole="button"
+        accessibilityLabel="Open categories"
+      >
+        <Text style={styles.categoryIcon}>☰</Text>
+      </TouchableOpacity>
+
+      {/* Existing logo */}
       <Image
         source={require('../assets/images/logo.jpg')}
         style={styles.logo}
@@ -53,6 +175,7 @@ const Navbar: React.FC<Props> = ({
       />
 
       {/* Search Bar */}
+      {/* Existing search bar */}
       <View style={styles.searchBox}>
         <TextInput
           placeholder="ENTER YOUR KEYWORD"
@@ -62,6 +185,7 @@ const Navbar: React.FC<Props> = ({
           onChangeText={setKeyword}
           returnKeyType="search"
           onSubmitEditing={handleSearch}
+          onEndEditing={() => {}}
           autoCapitalize="none"
           accessibilityLabel="Search products"
         />
@@ -79,6 +203,7 @@ const Navbar: React.FC<Props> = ({
       </View>
 
       {/* Right-side Menu */}
+      {/* Existing right-side hamburger */}
       <TouchableOpacity
         style={styles.menuButton}
         onPress={onMenuPress}
@@ -107,6 +232,10 @@ const styles = StyleSheet.create({
 
   profileButton: {
     width: 30,
+  },
+  /* New left-side button */
+  categoryButton: {
+    width: 22,
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',
@@ -142,6 +271,12 @@ profileBody: {
   marginBottom: 2,
 },
 
+  categoryIcon: {
+    fontSize: 17,
+    color: '#111111',
+  },
+
+  /* Existing logo styles */
   logo: {
     width: 94,
     height: 38,
@@ -197,6 +332,7 @@ profileBody: {
     borderRadius: 2,
   },
 
+  /* Existing right-side button styles */
   menuButton: {
     width: 30,
     height: 40,

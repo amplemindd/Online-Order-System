@@ -256,34 +256,43 @@ const Home: React.FC = () => {
   const [pagesOpen, setPagesOpen] = useState(false);
   const [showProducts, setShowProducts] = useState(false);
   const [showAllNewArrivals, setShowAllNewArrivals] = useState(false);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchResults, setShowSearchResults] = useState(false);
+
   const [showCart, setShowCart] = useState(false);
   const { cartCount, cartItems, addToCart, decreaseQuantity } = useCart();
+
   const { toggleWishlist, isWishlisted } = useWishlist();
   const [showWishlist, setShowWishlist] = useState(false);
+
   const [showCheckout, setShowCheckout] = useState(false);
   const { user, logout } = useAuth();
+
   const [showLogin, setShowLogin] = useState(false);
   const [showRegistration, setShowRegistration] = useState(false);
+
   const [showAboutUs, setShowAboutUs] = useState(false);
   const [showContactUs, setShowContactUs] = useState(false);
   const [showFAQs, setShowFAQs] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
-const [showTestimonials, setShowTestimonials] = useState(false);
-const [showOurTeam, setShowOurTeam] = useState(false);
-const [showNotFound, setShowNotFound] = useState(false);
-const [showOrderHistory, setShowOrderHistory] = useState(false);
+  const [showTestimonials, setShowTestimonials] = useState(false);
+  const [showOurTeam, setShowOurTeam] = useState(false);
+  const [showNotFound, setShowNotFound] = useState(false);
+  const [showOrderHistory, setShowOrderHistory] = useState(false);
+
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [selectedCategoryId, setSelectedCategoryId] =
-  useState<number | string | null>(null);
+    useState<number | string | null>(null);
 
   // Home page category and product data
   const [categories, setCategories] = useState<HomeCategory[]>([]);
   const [homeProducts, setHomeProducts] = useState<HomeProduct[]>([]);
   const [homeLoading, setHomeLoading] = useState<boolean>(true);
   const [homeError, setHomeError] = useState<string>('');
+
+  // Continue with the remaining existing code...
   const [homepageBanners, setHomepageBanners] = useState<any[]>([]);
   const [homepageOffers, setHomepageOffers] = useState<any[]>([]);
   const [homepageAdvertisements, setHomepageAdvertisements] = useState<any[]>([]);
@@ -769,6 +778,14 @@ const [showOrderHistory, setShowOrderHistory] = useState(false);
       .toLowerCase();
     return searchableText.includes(searchQuery.trim().toLowerCase());
   });
+
+    if (keyword.trim() === '') {
+      Alert.alert('Search', 'Please enter a keyword.');
+      return;
+    }
+
+    Alert.alert('Search', `Searching for: ${keyword}`);
+  };
 
   const handleMenuItem = (item: string): void => {
     if (item === 'Pages') {
@@ -1802,6 +1819,7 @@ const styles = StyleSheet.create({
   homeProductImageWrap: {
     width: '100%',
     aspectRatio: 1.35,
+    height: 115,
     backgroundColor: '#F8FAF8',
     borderRadius: 8,
     alignItems: 'center',

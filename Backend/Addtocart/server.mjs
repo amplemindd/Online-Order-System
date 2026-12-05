@@ -741,6 +741,7 @@ app.post(
   async (req, res) => {
     try {
       const {
+
         name,
         category,
         price,
@@ -753,6 +754,7 @@ app.post(
         netQuantity,
         shelfLife,
       } = req.body;
+
 
       if (!name?.trim() || !category?.trim()) {
         return res.status(400).json({
@@ -839,6 +841,7 @@ app.post(
 
       // Save product
 
+
       const [result] = await db.query(
         `INSERT INTO products
     (
@@ -877,6 +880,7 @@ app.post(
         
         ],
       );
+
 
       res.status(201).json({
         success: true,
