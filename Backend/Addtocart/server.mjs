@@ -842,44 +842,29 @@ app.post(
       // Save product
 
 
-      const [result] = await db.query(
-        `INSERT INTO products
-    (
-        category_id,
-        name,
-        price,
-        mrp,
-        image_path,
-        description,
-        stock,
-        pricing_type,
-        image2, 
-        image3,
-        good_for,
-        top_nutrients,
-        net_quantity,
-        shelf_life 
-        
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          categoryId,
-          name.trim(),
-          currentPrice,
-          mrpPrice,
-          coverImage,
-          description || "",
-          parsedStock,
-          selectedPricingType,
-          image2,
-          image3,
-          good_for,
-          topNutrients,
-          netQuantity,
-          shelfLife 
-        
-        ],
-      );
+     const [result] = await db.query(
+  `INSERT INTO products (
+    category_id, name, price, mrp, image_path,
+    description, stock, pricing_type, image_2, image_3,
+    good_for, top_nutrients, net_quantity, shelf_life
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  [
+    categoryId,
+    name.trim(),
+    currentPrice,
+    mrpPrice,
+    coverImage,
+    description || "",
+    parsedStock,
+    selectedPricingType,
+    image2,
+    image3,
+    good_for || "",
+    topNutrients || "",
+    netQuantity || "",
+    shelfLife || ""
+  ]
+);
 
 
       res.status(201).json({
