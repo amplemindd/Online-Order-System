@@ -57,10 +57,15 @@ export async function calculatePricing(connection, items, couponCode = null) {
     ? round2(serviceFeeBase * Number(settings.service_fee_gst_rate) / 100) : 0;
 
   // Inclusive GST is already inside product prices. Exclusive GST is added to payable.
-  const exclusiveProductTax = round2(items.reduce((sum, item) => {
-    const rate = Number(item.gst_rate || 0);
-    return sum + (Number(item.tax_inclusive) === 1 || !rate ? 0 : Number(item.subtotal) * rate / 100);
-  }, 0));
+  const exclusiveProductTax = round2(
+  pricedItems.reduce((sum, item) => {
+    return sum + (
+      !item.taxInclusive
+        ? item.lineSubtotal * item.gstRate / 100
+        : 0
+    );
+  }, 0)
+);
 
   const beforeRounding = round2(subtotal - couponDiscount + serviceFeeBase + serviceFeeTax + exclusiveProductTax);
   const grandTotal = Math.round(beforeRounding);

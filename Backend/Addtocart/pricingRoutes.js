@@ -124,37 +124,86 @@ router.put("/admin/pricing/coupons/:id", ...adminOnly, async (req, res) => {
 
 router.post("/pricing/calculate", authenticateToken, async (req, res) => {
   const items = req.body?.items;
+
   if (!Array.isArray(items) || !items.length || items.length > 50) {
-    return res.status(400).json({ success: false, message: "Cart items are required." });
+    return res.status(400).json({
+      success: false,
+      message: "Cart items are required."
+    });
   }
-  const connection = await db.getConnection();
+
+  let connection;
+
   try {
+    connection = await db.getConnection();
     await connection.beginTransaction();
-    const ids = items.map((item) => Number(item.id));
-    if (ids.some((id) => !Number.isInteger(id) || id < 1)) throw new Error("Invalid cart product.");
+
     const normalized = [];
+
     for (const item of items) {
+      const id = Number(item.id);
       const qty = Number(item.quantity);
-      if (!Number.isInteger(qty) || qty < 1 || qty > 100) throw new Error("Invalid product quantity.");
+
+      if (!Number.isInteger(id) || id < 1) {
+        throw new Error("Invalid cart product.");
+      }
+
+      if (!Number.isInteger(qty) || qty < 1 || qty > 100) {
+        throw new Error("Invalid product quantity.");
+      }
+
       const [[p]] = await connection.execute(
-        "SELECT id, name, price, gst_rate, tax_inclusive, hsn_code FROM products WHERE id=?",
-        [Number(item.id)]
+        `SELECT id, name, price, gst_rate, tax_inclusive, hsn_code
+         FROM products
+         WHERE id = ?`,
+        [id]
       );
-      if (!p) throw new Error("A cart product is no longer available.");
+
+      if (!p) {
+        throw new Error("A cart product is no longer available.");
+      }
+
       normalized.push({
-        productId: p.id, productName: p.name, price: Number(p.price), quantity: qty,
-        subtotal: Number(p.price) * qty, gst_rate: p.gst_rate,
-        tax_inclusive: p.tax_inclusive, hsn_code: p.hsn_code
+        productId: p.id,
+        productName: p.name,
+        price: Number(p.price),
+        quantity: qty,
+        subtotal: Number(p.price) * qty,
+        gst_rate: p.gst_rate,
+        tax_inclusive: p.tax_inclusive,
+        hsn_code: p.hsn_code
       });
     }
-    const pricing = await calculatePricing(connection, normalized, req.body?.couponCode || null);
+
+    const pricing = await calculatePricing(
+      connection,
+      normalized,
+      req.body?.couponCode || null
+    );
+
     await connection.commit();
-    res.json({ success: true, pricing });
+
+    return res.json({
+      success: true,
+      pricing
+    });
+
   } catch (error) {
-    await connection.rollback();
-    res.status(400).json({ success: false, message: error.message || "Unable to calculate pricing." });
+    if (connection) {
+      await connection.rollback();
+    }
+
+    console.error("Pricing calculation error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Unable to calculate pricing."
+    });
+
   } finally {
-    connection.release();
+    if (connection) {
+      connection.release();
+    }
   }
 });
 
