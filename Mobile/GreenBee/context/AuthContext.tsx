@@ -8,7 +8,7 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_BASE = 'http://127.0.0.1:5000/api';
+const API_BASE = 'https://online-order-system-1.onrender.com/api';
 const TOKEN_KEY = 'greenbee_auth_token';
 const USER_KEY = 'greenbee_auth_user';
 
@@ -23,6 +23,7 @@ export type AuthUser = {
 
 type AuthContextValue = {
   user: AuthUser | null;
+  authToken: string | null;
   isCheckingAuth: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (fullName: string, email: string, phone: string, password: string) => Promise<void>;
@@ -30,6 +31,7 @@ type AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+const [authToken, setAuthToken] = useState<string | null>(null);
 
 async function readResponse(response: Response) {
   const data = await response.json().catch(() => ({}));
@@ -46,12 +48,13 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 
   const logout = useCallback(async () => {
-    await Promise.all([
-      AsyncStorage.removeItem(TOKEN_KEY),
-      AsyncStorage.removeItem(USER_KEY),
-    ]);
-    setUser(null);
-  }, []);
+  await Promise.all([
+    AsyncStorage.removeItem(TOKEN_KEY),
+    AsyncStorage.removeItem(USER_KEY),
+  ]);
+  setUser(null);
+  setAuthToken(null);
+}, []);
 
   const login = useCallback(async (email: string, password: string) => {
     const response = await fetch(`${API_BASE}/login`, {
@@ -66,10 +69,12 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     }
 
     await Promise.all([
-      AsyncStorage.setItem(TOKEN_KEY, data.token),
-      AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user)),
-    ]);
-    setUser(data.user as AuthUser);
+  AsyncStorage.setItem(TOKEN_KEY, data.token),
+  AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user)),
+]);
+
+setAuthToken(data.token);
+setUser(data.user as AuthUser);
   }, []);
 
   const register = useCallback(async (
@@ -111,7 +116,12 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
         const token = await AsyncStorage.getItem(TOKEN_KEY);
         const cachedUser = await AsyncStorage.getItem(USER_KEY);
         if (!token) return;
-        if (cachedUser && mounted) setUser(JSON.parse(cachedUser) as AuthUser);
+        if (mounted) {
+  setAuthToken(token);
+          if (cachedUser) {
+    setUser(JSON.parse(cachedUser) as AuthUser);
+  }
+}
 
         const response = await fetch(`${API_BASE}/user/profile`, {
           method: 'GET',
@@ -144,13 +154,14 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     };
   }, []);
 
-  const value = useMemo(() => ({
-    user,
-    isCheckingAuth,
-    login,
-    register,
-    logout,
-  }), [user, isCheckingAuth, login, register, logout]);
+ const value = useMemo(() => ({
+  user,
+  authToken,
+  isCheckingAuth,
+  login,
+  register,
+  logout,
+}), [user, authToken, isCheckingAuth, login, register, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
