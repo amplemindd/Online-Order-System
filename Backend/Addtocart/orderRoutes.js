@@ -5,6 +5,7 @@ import { authenticateToken, authorizeRoles } from "./authMiddleware.js";
 import { calculatePricing, savePricingSnapshot } from "./pricingService.js";
 import { sendOrderConfirmationEmail } from "./emailService.js";
 import { notifyAvailableRidersForNewOrder } from "./riderPushService.js";
+import { notifyCustomerOrderUpdate } from "./customerPushService.js";
 
 const router = express.Router();
 
@@ -140,6 +141,17 @@ router.post("/orders/cod", authenticateToken, async (req, res) => {
     const order = await createOrderRows(connection, req.user.id, customer, items, "cod", couponCode);
     await connection.commit();
 
+    await notifyCustomerOrderUpdate({
+      orderId: order.orderId,
+      type: "ORDER_PLACED",
+      title: "Order placed successfully",
+      body: `Your order #${order.orderId} has been placed successfully.`,
+    });
+
+    // Send email and notify available riders only once, after commit.
+    await sendOrderConfirmationEmail(order.orderId);
+    await notifyAvailableRidersForNewOrder(order.orderId);
+
 // Send confirmation after the order is safely committed.
 await sendOrderConfirmationEmail(order.orderId);
 await notifyAvailableRidersForNewOrder(order.orderId);
@@ -207,6 +219,8 @@ router.post("/payments/razorpay/order", authenticateToken, async (req, res) => {
       [order.orderId, razorpayOrder.id, order.total]
     );
     await connection.commit();
+
+    
 
     return res.status(201).json({
       success: true,
@@ -285,6 +299,16 @@ router.post("/payments/razorpay/verify", authenticateToken, async (req, res) => 
       [razorpay_payment_id, Number(orderId), razorpay_order_id]
     );
     await connection.commit();
+    await notifyCustomerOrderUpdate({
+      orderId: Number(orderId),
+      type: "ORDER_PLACED",
+      title: "Payment successful",
+      body: `Your payment for order #${orderId} was successful. Your order has been placed.`,
+    });
+
+    // Send email and notify available riders only once, after verification and commit.
+    await sendOrderConfirmationEmail(Number(orderId));
+    await notifyAvailableRidersForNewOrder(Number(orderId));
 
 // Send confirmation only after Razorpay signature verification and DB commit.
 await sendOrderConfirmationEmail(Number(orderId));
@@ -556,9 +580,24 @@ router.put("/admin/orders/:id/status", authenticateToken, authorizeRoles("admin"
   if (!allowed.includes(status)) return res.status(400).json({ success: false, message: "Invalid order status." });
 
   try {
-    const [result] = await db.execute("UPDATE orders SET status = ? WHERE id = ?", [status, Number(req.params.id)]);
-    if (!result.affectedRows) return res.status(404).json({ success: false, message: "Order not found." });
-    res.json({ success: true, message: "Order status updated." });
+    const orderId = Number(req.params.id);
+    const [result] = await db.execute(
+      "UPDATE orders SET status = ? WHERE id = ?",
+      [status, orderId]
+    );
+
+    if (!result.affectedRows) {
+      return res.status(404).json({ success: false, message: "Order not found." });
+    }
+
+    await notifyCustomerOrderUpdate({
+      orderId,
+      type: "ORDER_STATUS_UPDATED",
+      title: "Order status updated",
+      body: `Your order #${orderId} status is now ${status}.`,
+    });
+
+    return res.json({ success: true, message: "Order status updated." });
   } catch (error) {
     console.error("Order status update error:", error);
     res.status(500).json({ success: false, message: "Unable to update order status." });
@@ -698,6 +737,13 @@ router.post(
       );
 
       await connection.commit();
+
+      await notifyCustomerOrderUpdate({
+        orderId,
+        type: "RIDER_ASSIGNED",
+        title: "Delivery partner assigned",
+        body: `A delivery partner has been assigned to your order #${orderId}.`,
+      });
 
       return res.json({
         success: true,
@@ -920,6 +966,13 @@ router.put(
       await connection.commit();
       transactionStarted = false;
 
+      await notifyCustomerOrderUpdate({
+        orderId,
+        type: "ORDER_PICKED_UP",
+        title: "Order on the way",
+        body: `Your order #${orderId} has been picked up and is on its way.`,
+      });
+
       return res.status(200).json({
         success: true,
         message: "Pickup confirmed successfully.",
@@ -1063,6 +1116,13 @@ router.put(
 
       await connection.commit();
       transactionStarted = false;
+
+      await notifyCustomerOrderUpdate({
+        orderId,
+        type: "ORDER_DELIVERED",
+        title: "Order delivered",
+        body: `Your order #${orderId} has been delivered successfully.`,
+      });
 
       return res.status(200).json({
         success: true,
