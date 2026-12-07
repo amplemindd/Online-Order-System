@@ -45,6 +45,7 @@ import ProductDetails from './ProductDetails';
 import ProfileScreen from './ProfileScreen';
 import SettingsScreen from './SettingsScreen';
 import HomeOrderTracking from './HomeOrderTracking';
+import NotificationsScreen from './NotificationsScreen';
 
 const API_BASE = "https://online-order-system-1.onrender.com/api";
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -105,6 +106,8 @@ const getProductDiscountPercent = (product: HomeProduct): number => {
 
   return 0;
 };
+
+
 
 const productBelongsToCategory = (product: HomeProduct, category: HomeCategory): boolean => {
   const productCategoryId =
@@ -267,7 +270,9 @@ const Home: React.FC = () => {
   const [showWishlist, setShowWishlist] = useState(false);
 
   const [showCheckout, setShowCheckout] = useState(false);
-  const { user, logout } = useAuth();
+  const [showNotifications, setShowNotifications] = useState(false);
+const [unreadCount, setUnreadCount] = useState(0);
+ const { user, logout, authToken } = useAuth();
 
   const [showLogin, setShowLogin] = useState(false);
   const [showRegistration, setShowRegistration] = useState(false);
@@ -360,6 +365,34 @@ const Home: React.FC = () => {
     };
 
     loadHomeData();
+
+
+    useEffect(() => {
+  if (!authToken) return;
+
+  const fetchUnreadCount = async () => {
+    try {
+      const response = await fetch(
+        `${API_BASE}/customer/notifications/unread-count`,
+        {
+          headers: {
+            Authorization: `Bearer ${authToken}`,
+          },
+        },
+      );
+
+      const result = await response.json();
+
+      if (response.ok && result.success) {
+        setUnreadCount(Number(result.unreadCount || 0));
+      }
+    } catch (error) {
+      console.error('Unread notification count error:', error);
+    }
+  };
+
+  fetchUnreadCount();
+}, [authToken]);
 
     // Admin-managed homepage content loads independently from products/categories.
     const loadHomepageContent = async () => {
@@ -663,6 +696,10 @@ const Home: React.FC = () => {
         closeMenu();
         return true;
       }
+      if (showNotifications) {
+  setShowNotifications(false);
+  return true;
+}
 
       // Return through nested screens before leaving the Home screen.
       if (showSettings) {
@@ -923,7 +960,7 @@ if (pageNavigation[item]) {
         />
       ) : (
         <>
-      {!selectedProduct && (
+      {!selectedProduct && !showNotifications && (
         <View style={{ paddingTop: insets.top }}>
           <Navbar
             onMenuPress={openMenu}
@@ -934,6 +971,12 @@ if (pageNavigation[item]) {
               setMenuOpen(false);
               setShowProfile(true);
             }}
+            onNotificationPress={() => {
+  setMenuOpen(false);
+  setAccountMenuOpen(false);
+  setShowNotifications(true);
+}}
+unreadCount={unreadCount}
           />
         </View>
       )}
@@ -988,6 +1031,13 @@ if (pageNavigation[item]) {
           setShowProducts(true);
         }}
         />
+        ) : showNotifications ? (
+  <NotificationsScreen
+    authToken={authToken}
+    apiBase={API_BASE}
+    onBack={() => setShowNotifications(false)}
+    onUnreadCountChange={setUnreadCount}
+  />
 
         ) : showOrderHistory ? (
   <OrderHistory

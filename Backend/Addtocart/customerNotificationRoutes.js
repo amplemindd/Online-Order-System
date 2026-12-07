@@ -33,10 +33,8 @@ router.post("/customer/fcm-token", authenticateToken, async (req, res) => {
             success: true,
             message: "Customer FCM token registered successfully."
         });
-
     } catch (error) {
         console.error("Customer FCM registration error:", error);
-
         return res.status(500).json({
             success: false,
             message: "Unable to register notification token."
@@ -67,13 +65,143 @@ router.delete("/customer/fcm-token", authenticateToken, async (req, res) => {
             success: true,
             message: "Customer FCM token removed successfully."
         });
-
     } catch (error) {
         console.error("Customer FCM removal error:", error);
-
         return res.status(500).json({
             success: false,
             message: "Unable to remove notification token."
+        });
+    }
+});
+
+// CUSTOMER: Get notification history
+router.get("/customer/notifications", authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.id;
+
+        const [notifications] = await db.execute(
+            `SELECT
+                id,
+                order_id,
+                type,
+                title,
+                body,
+                is_read,
+                created_at
+             FROM customer_notifications
+             WHERE user_id = ?
+             ORDER BY created_at DESC, id DESC
+             LIMIT 100`,
+            [userId]
+        );
+
+        const [countRows] = await db.execute(
+            `SELECT COUNT(*) AS unreadCount
+             FROM customer_notifications
+             WHERE user_id = ? AND is_read = 0`,
+            [userId]
+        );
+
+        return res.status(200).json({
+            success: true,
+            notifications,
+            unreadCount: Number(countRows[0].unreadCount)
+        });
+    } catch (error) {
+        console.error("Fetch customer notifications error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch notifications."
+        });
+    }
+});
+
+// CUSTOMER: Get unread notification count
+router.get("/customer/notifications/unread-count", authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.id;
+
+        const [rows] = await db.execute(
+            `SELECT COUNT(*) AS unreadCount
+             FROM customer_notifications
+             WHERE user_id = ? AND is_read = 0`,
+            [userId]
+        );
+
+        return res.status(200).json({
+            success: true,
+            unreadCount: Number(rows[0].unreadCount)
+        });
+    } catch (error) {
+        console.error("Unread notification count error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch unread count."
+        });
+    }
+});
+
+// CUSTOMER: Mark one notification as read
+router.patch("/customer/notifications/:id/read", authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const notificationId = Number(req.params.id);
+
+        if (!Number.isInteger(notificationId) || notificationId <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid notification ID."
+            });
+        }
+
+        const [result] = await db.execute(
+            `UPDATE customer_notifications
+             SET is_read = 1
+             WHERE id = ? AND user_id = ?`,
+            [notificationId, userId]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Notification not found."
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Notification marked as read."
+        });
+    } catch (error) {
+        console.error("Mark notification as read error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to update notification."
+        });
+    }
+});
+
+// CUSTOMER: Mark all notifications as read
+router.patch("/customer/notifications/read-all", authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.id;
+
+        await db.execute(
+            `UPDATE customer_notifications
+             SET is_read = 1
+             WHERE user_id = ? AND is_read = 0`,
+            [userId]
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "All notifications marked as read."
+        });
+    } catch (error) {
+        console.error("Mark all notifications as read error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to update notifications."
         });
     }
 });
