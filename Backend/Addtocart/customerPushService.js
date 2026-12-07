@@ -79,16 +79,22 @@ export async function notifyCustomerOrderUpdate({
       const invalidTokens = [];
 
       response.responses.forEach((result, tokenIndex) => {
+    if (!result.success) {
+        console.error("Customer FCM token failed:", {
+            code: result.error?.code,
+            message: result.error?.message,
+        });
+
         if (
-          !result.success &&
-          [
-            "messaging/registration-token-not-registered",
-            "messaging/invalid-registration-token",
-          ].includes(result.error?.code)
+            [
+                "messaging/registration-token-not-registered",
+                "messaging/invalid-registration-token",
+            ].includes(result.error?.code)
         ) {
-          invalidTokens.push(tokenBatch[tokenIndex]);
+            invalidTokens.push(tokenBatch[tokenIndex]);
         }
-      });
+    }
+});
 
       if (invalidTokens.length) {
         await db.query(
