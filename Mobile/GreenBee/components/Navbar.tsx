@@ -1,111 +1,3 @@
-// import React from 'react';
-// import {
-//   View,
-//   Image,
-//   TextInput,
-//   TouchableOpacity,
-//   Text,
-//   StyleSheet,
-// } from 'react-native';
-
-// type Props = {
-//   onMenuPress?: () => void;
-// };
-
-// const Navbar: React.FC<Props> = ({ onMenuPress }) => {
-//   return (
-//     <View style={styles.navbar}>
-//       {/* Logo (left side) */}
-//       <Image
-//         source={require('../assets/images/logo.jpg')}
-//         style={styles.logo}
-//         resizeMode="contain"
-//       />
-
-//       {/* Search Bar (middle) */}
-//       <View style={styles.searchBox}>
-//         <TextInput
-//           placeholder="ENTER YOUR KEYWORD"
-//           placeholderTextColor="#AAAAAA"
-//           style={styles.input}
-//         />
-
-//         <TouchableOpacity onPress={() => {}} activeOpacity={0.7}>
-//           <Text style={styles.searchIcon}>⌕</Text>
-//         </TouchableOpacity>
-//       </View>
-
-//       {/* Hamburger Icon (right side) */}
-//       <TouchableOpacity
-//         style={styles.menuButton}
-//         onPress={onMenuPress}
-//         activeOpacity={0.6}
-//         hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
-//       >
-//         <Text style={styles.menuIcon}>☰</Text>
-//       </TouchableOpacity>
-//     </View>
-//   );
-// };
-
-// const styles = StyleSheet.create({
-//   navbar: {
-//     height: 58,
-//     backgroundColor: '#FFFFFF',
-//     flexDirection: 'row',
-//     alignItems: 'center',
-//     paddingHorizontal: 12,
-//     gap: 10,
-//     elevation: 3,
-//   },
-
-//   logo: {
-//     width: 100,
-//     height: 38,
-//   },
-
-//   searchBox: {
-//     flex: 1,
-//     height: 40,
-//     backgroundColor: '#F3F3F5',
-//     borderRadius: 25,
-//     flexDirection: 'row',
-//     alignItems: 'center',
-//     paddingHorizontal: 12,
-//   },
-
-//   input: {
-//     flex: 1,
-//     fontSize: 9,
-//     paddingVertical: 0,
-//     color: '#333333',
-//   },
-
-//   searchIcon: {
-//     fontSize: 25,
-//     color: '#16845C',
-//     fontWeight: 'bold',
-//   },
-
-//   menuButton: {
-//     width: 40,
-//     height: 40,
-//     alignItems: 'center',
-//     justifyContent: 'center',
-//   },
-
-//   menuIcon: {
-//     fontSize: 24,
-//     color: '#111111',
-//   },
-// });
-
-// export default Navbar;
-
-
-
-
-
 
 import React, { useState } from 'react';
 import {
@@ -123,6 +15,8 @@ type Props = {
   onCategoryPress?: () => void;
   onProfilePress?: () => void;
   onSearch?: (keyword: string) => void;
+  onNotificationPress?: () => void;
+  unreadCount?: number;
 };
 
 const Navbar: React.FC<Props> = ({
@@ -130,6 +24,8 @@ const Navbar: React.FC<Props> = ({
   onProfilePress,
   onCategoryPress,
   onSearch,
+  onNotificationPress,
+  unreadCount = 0,
 }) => {
   const [keyword, setKeyword] = useState('');
 
@@ -140,7 +36,6 @@ const Navbar: React.FC<Props> = ({
 
   return (
     <View style={styles.navbar}>
-      {/* User Profile / Account */}
       <TouchableOpacity
         style={styles.profileButton}
         onPress={onProfilePress}
@@ -154,8 +49,6 @@ const Navbar: React.FC<Props> = ({
         </View>
       </TouchableOpacity>
 
-      {/* Logo */}
-      {/* New left-side category hamburger */}
       <TouchableOpacity
         style={styles.categoryButton}
         onPress={onCategoryPress}
@@ -167,15 +60,12 @@ const Navbar: React.FC<Props> = ({
         <Text style={styles.categoryIcon}>☰</Text>
       </TouchableOpacity>
 
-      {/* Existing logo */}
       <Image
         source={require('../assets/images/logo.jpg')}
         style={styles.logo}
         resizeMode="contain"
       />
 
-      {/* Search Bar */}
-      {/* Existing search bar */}
       <View style={styles.searchBox}>
         <TextInput
           placeholder="ENTER YOUR KEYWORD"
@@ -185,7 +75,6 @@ const Navbar: React.FC<Props> = ({
           onChangeText={setKeyword}
           returnKeyType="search"
           onSubmitEditing={handleSearch}
-          onEndEditing={() => {}}
           autoCapitalize="none"
           accessibilityLabel="Search products"
         />
@@ -202,8 +91,24 @@ const Navbar: React.FC<Props> = ({
         </TouchableOpacity>
       </View>
 
-      {/* Right-side Menu */}
-      {/* Existing right-side hamburger */}
+      {/* Notifications */}
+      <TouchableOpacity
+        style={styles.notificationButton}
+        onPress={onNotificationPress}
+        activeOpacity={0.6}
+        accessibilityRole="button"
+        accessibilityLabel={`${unreadCount} unread notifications`}
+      >
+        <Text style={styles.bellIcon}>♧</Text>
+        {unreadCount > 0 && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </Text>
+          </View>
+        )}
+      </TouchableOpacity>
+
       <TouchableOpacity
         style={styles.menuButton}
         onPress={onMenuPress}
@@ -229,11 +134,9 @@ const styles = StyleSheet.create({
     elevation: 3,
     zIndex: 10,
   },
-
   profileButton: {
     width: 30,
   },
-  /* New left-side button */
   categoryButton: {
     width: 22,
     height: 40,
@@ -241,48 +144,41 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
-
   profileCircle: {
-  width: 27,
-  height: 27,
-  borderRadius: 14,
-  borderWidth: 1.8,
-  borderColor: '#000000',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-  overflow: 'hidden',
-},
-
-profileHead: {
-  width: 8,
-  height: 8,
-  borderRadius: 4,
-  backgroundColor: '#000000',
-  position: 'absolute',
-  top: 4,
-},
-
-profileBody: {
-  width: 16,
-  height: 9,
-  borderTopLeftRadius: 10,
-  borderTopRightRadius: 10,
-  backgroundColor: '#000000',
-  marginBottom: 2,
-},
-
+    width: 27,
+    height: 27,
+    borderRadius: 14,
+    borderWidth: 1.8,
+    borderColor: '#000000',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  profileHead: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#000000',
+    position: 'absolute',
+    top: 4,
+  },
+  profileBody: {
+    width: 16,
+    height: 9,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
+    backgroundColor: '#000000',
+    marginBottom: 2,
+  },
   categoryIcon: {
     fontSize: 17,
     color: '#111111',
   },
-
-  /* Existing logo styles */
   logo: {
     width: 94,
     height: 38,
     flexShrink: 0,
   },
-
   searchBox: {
     flex: 1,
     minWidth: 0,
@@ -294,7 +190,6 @@ profileBody: {
     paddingLeft: 13,
     paddingRight: 8,
   },
-
   input: {
     flex: 1,
     minWidth: 0,
@@ -302,14 +197,12 @@ profileBody: {
     fontSize: 10,
     color: '#333333',
   },
-
   searchButton: {
     width: 30,
     height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
   searchCircle: {
     width: 13,
     height: 13,
@@ -320,7 +213,6 @@ profileBody: {
     top: 10,
     left: 7,
   },
-
   searchHandle: {
     width: 7,
     height: 2,
@@ -331,8 +223,37 @@ profileBody: {
     transform: [{ rotate: '48deg' }],
     borderRadius: 2,
   },
-
-  /* Existing right-side button styles */
+  notificationButton: {
+    width: 30,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    flexShrink: 0,
+  },
+  bellIcon: {
+    fontSize: 23,
+    color: '#111111',
+  },
+  badge: {
+    position: 'absolute',
+    top: 1,
+    right: -3,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 9,
+    backgroundColor: '#E53935',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
+  },
+  badgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '700',
+  },
   menuButton: {
     width: 30,
     height: 40,
@@ -340,7 +261,6 @@ profileBody: {
     justifyContent: 'center',
     flexShrink: 0,
   },
-
   menuIcon: {
     fontSize: 23,
     color: '#111111',
