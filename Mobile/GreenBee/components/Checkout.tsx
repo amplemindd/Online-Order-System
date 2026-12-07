@@ -78,12 +78,41 @@ const Checkout: React.FC<CheckoutProps> = ({
   const finalTotal = Number(pricing?.grandTotal || 0);
 
   const calculateCheckoutPricing = async (couponCode = appliedCoupon) => {
-    if (!cartItems.length) { setPricing(null); setPricingLoading(false); return; }
+    if (!cartItems.length) {
+      setPricing(null);
+      setPricingError('');
+      setPricingLoading(false);
+      return;
+    }
+
     try {
       setPricingLoading(true);
       setPricingError('');
+
       const token = await getToken();
-      if (!token) throw new Error('Please login to calculate pricing.');
+
+      console.log('[Checkout Pricing] API URL:', `${API_URL}/pricing/calculate`);
+      console.log(
+        '[Checkout Pricing] Authentication token:',
+        token ? 'Available' : 'Missing',
+      );
+
+      if (!token) {
+        throw new Error('Please login to calculate pricing.');
+      }
+
+      const requestBody = {
+        items: cartItems.map(item => ({
+          id: Number(item.id),
+          quantity: Number(item.quantity),
+        })),
+        ...(couponCode.trim()
+          ? { couponCode: couponCode.trim().toUpperCase() }
+          : {}),
+      };
+
+      console.log('[Checkout Pricing] Request body:', requestBody);
+
       const response = await fetch(`${API_URL}/pricing/calculate`, {
         method: 'POST',
         headers: {
@@ -91,19 +120,40 @@ const Checkout: React.FC<CheckoutProps> = ({
           Authorization: `Bearer ${token}`,
           Accept: 'application/json',
         },
-        body: JSON.stringify({
-          items: cartItems.map(item => ({ id: Number(item.id), quantity: Number(item.quantity) })),
-          ...(couponCode.trim() ? { couponCode: couponCode.trim().toUpperCase() } : {}),
-        }),
+        body: JSON.stringify(requestBody),
       });
-      const data = await response.json();
-      if (!response.ok || !data.success || !data.pricing) {
-        throw new Error(data.message || 'Unable to calculate pricing.');
+
+      console.log('[Checkout Pricing] HTTP status:', response.status);
+      console.log('[Checkout Pricing] Response OK:', response.ok);
+
+      const responseText = await response.text();
+      console.log('[Checkout Pricing] Raw response:', responseText);
+
+      let data: any;
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        throw new Error(
+          `The pricing server returned an invalid response (HTTP ${response.status}).`,
+        );
       }
+
+      if (!response.ok || !data.success || !data.pricing) {
+        throw new Error(
+          data.message || `Unable to calculate pricing (HTTP ${response.status}).`,
+        );
+      }
+
+      console.log('[Checkout Pricing] Pricing received:', data.pricing);
       setPricing(data.pricing);
+      setPricingError('');
     } catch (error: any) {
+      console.log('[Checkout Pricing] Request failed:', error);
       setPricing(null);
-      setPricingError(error?.message || 'Unable to calculate pricing.');
+      setPricingError(
+        error?.message ||
+          'Unable to calculate pricing. Please check your internet connection and try again.',
+      );
     } finally {
       setPricingLoading(false);
     }

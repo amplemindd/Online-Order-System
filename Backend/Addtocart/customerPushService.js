@@ -1,5 +1,5 @@
 import db from "./db.js";
-import { getFirebaseMessaging } from "./firebaseAdmin.js";
+import { getCustomerFirebaseMessaging } from "./firebaseAdmin.js";
 
 /**
  * Send an order update to all registered devices belonging to the customer.
@@ -54,7 +54,7 @@ export async function notifyCustomerOrderUpdate({
       return;
     }
 
-    const messaging = getFirebaseMessaging();
+    const messaging = getCustomerFirebaseMessaging();
     const tokens = [...new Set(
       devices.map(device => device.fcm_token).filter(Boolean)
     )];

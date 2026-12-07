@@ -1,58 +1,60 @@
+
 import dotenv from "dotenv";
-import fs from "fs";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
 
 dotenv.config({ path: new URL("../.env", import.meta.url) });
 
-let messagingInstance = null;
+const messagingInstances = {};
 
-export function getFirebaseMessaging() {
-    if (messagingInstance) {
-        return messagingInstance;
+function createFirebaseMessaging(envKey, appName) {
+    if (messagingInstances[appName]) {
+        return messagingInstances[appName];
     }
 
-    let serviceAccount;
+    const credentialsJson = process.env[envKey];
 
-    // Render: read credentials from a secure environment variable.
-    if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
-        serviceAccount = JSON.parse(
-            process.env.FIREBASE_SERVICE_ACCOUNT_JSON
-        );
-
-        if (serviceAccount.private_key) {
-            serviceAccount.private_key =
-                serviceAccount.private_key.replace(/\\n/g, "\n");
-        }
+    if (!credentialsJson) {
+        throw new Error(`${envKey} is not configured.`);
     }
-    // Local development: read credentials from the private JSON file.
-    else if (process.env.FIREBASE_SERVICE_ACCOUNT_PATH) {
-        const credentialsPath =
-            process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
 
-        if (!fs.existsSync(credentialsPath)) {
-            throw new Error("Firebase service account credentials file not found.");
-        }
+    const serviceAccount = JSON.parse(credentialsJson);
 
-        serviceAccount = JSON.parse(
-            fs.readFileSync(credentialsPath, "utf8")
-        );
-    } else {
-        throw new Error("Firebase service account credentials are not configured.");
+    if (serviceAccount.private_key) {
+        serviceAccount.private_key =
+            serviceAccount.private_key.replace(/\\n/g, "\n");
     }
 
     const existingApp = getApps().find(
-        app => app.name === "riderapp-push"
+        app => app.name === appName
     );
 
     const firebaseApp = existingApp || initializeApp(
         {
             credential: cert(serviceAccount),
         },
-        "riderapp-push"
+        appName
     );
 
-    messagingInstance = getMessaging(firebaseApp);
+    messagingInstances[appName] = getMessaging(firebaseApp);
 
-    return messagingInstance;
+    console.log(
+        `Firebase Admin initialized: ${appName} (${serviceAccount.project_id})`
+    );
+
+    return messagingInstances[appName];
+}
+
+export function getCustomerFirebaseMessaging() {
+    return createFirebaseMessaging(
+        "CUSTOMER_FIREBASE_SERVICE_ACCOUNT_JSON",
+        "customer-push"
+    );
+}
+
+export function getRiderFirebaseMessaging() {
+    return createFirebaseMessaging(
+        "RIDER_FIREBASE_SERVICE_ACCOUNT_JSON",
+        "rider-push"
+    );
 }

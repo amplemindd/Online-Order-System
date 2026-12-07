@@ -27,8 +27,8 @@ type ApiProduct = {
   image_path?: string | null;
 };
 
-const API_BASE = 'http://127.0.0.1:5000/api';
-const IMAGE_BASE = 'http://127.0.0.1:5000';
+const API_BASE = 'https://online-order-system-1.onrender.com/api';
+const IMAGE_BASE = 'https://online-order-system-1.onrender.com';
 
 const Cart: React.FC<CartProps> = ({
   onContinueShopping,
