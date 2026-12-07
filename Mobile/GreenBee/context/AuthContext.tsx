@@ -1,3 +1,4 @@
+
 import React, {
   createContext,
   useCallback,
@@ -26,42 +27,61 @@ type AuthContextValue = {
   authToken: string | null;
   isCheckingAuth: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (fullName: string, email: string, phone: string, password: string) => Promise<void>;
+  register: (
+    fullName: string,
+    email: string,
+    phone: string,
+    password: string
+  ) => Promise<void>;
   logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-const [authToken, setAuthToken] = useState<string | null>(null);
 
 async function readResponse(response: Response) {
   const data = await response.json().catch(() => ({}));
+
   if (!response.ok || data.success === false) {
-    const error = new Error(data.message || `Request failed (${response.status})`) as Error & { status?: number };
+    const error = new Error(
+      data.message || `Request failed (${response.status})`
+    ) as Error & { status?: number };
+
     error.status = response.status;
     throw error;
   }
+
   return data;
 }
 
-export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
+export const AuthProvider: React.FC<React.PropsWithChildren> = ({
+  children,
+}) => {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 
   const logout = useCallback(async () => {
-  await Promise.all([
-    AsyncStorage.removeItem(TOKEN_KEY),
-    AsyncStorage.removeItem(USER_KEY),
-  ]);
-  setUser(null);
-  setAuthToken(null);
-}, []);
+    await Promise.all([
+      AsyncStorage.removeItem(TOKEN_KEY),
+      AsyncStorage.removeItem(USER_KEY),
+    ]);
+
+    setUser(null);
+    setAuthToken(null);
+  }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     const response = await fetch(`${API_BASE}/login`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+        password,
+      }),
     });
+
     const data = await readResponse(response);
 
     if (!data.token || !data.user) {
@@ -69,44 +89,50 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     }
 
     await Promise.all([
-  AsyncStorage.setItem(TOKEN_KEY, data.token),
-  AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user)),
-]);
+      AsyncStorage.setItem(TOKEN_KEY, data.token),
+      AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user)),
+    ]);
 
-setAuthToken(data.token);
-setUser(data.user as AuthUser);
+    setAuthToken(data.token);
+    setUser(data.user as AuthUser);
   }, []);
 
-  const register = useCallback(async (
-    fullName: string,
-    email: string,
-    phone: string,
-    password: string,
-  ) => {
-    const nameParts = fullName.trim().split(/\s+/);
-    const first_name = nameParts.shift() || '';
-    const last_name = nameParts.join(' ');
+  const register = useCallback(
+    async (
+      fullName: string,
+      email: string,
+      phone: string,
+      password: string
+    ) => {
+      const nameParts = fullName.trim().split(/\s+/);
+      const first_name = nameParts.shift() || '';
+      const last_name = nameParts.join(' ');
 
-    if (!first_name || !last_name) {
-      throw new Error('Please enter both first name and last name.');
-    }
+      if (!first_name || !last_name) {
+        throw new Error('Please enter both first name and last name.');
+      }
 
-    const response = await fetch(`${API_BASE}/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        first_name,
-        last_name,
-        email: email.trim().toLowerCase(),
-        phone: phone.trim(),
-        password,
-      }),
-    });
-    await readResponse(response);
+      const response = await fetch(`${API_BASE}/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          first_name,
+          last_name,
+          email: email.trim().toLowerCase(),
+          phone: phone.trim(),
+          password,
+        }),
+      });
 
-    // Registration endpoint returns userId but not a JWT, so log in after registration.
-    await login(email, password);
-  }, [login]);
+      await readResponse(response);
+
+      // Registration does not return a JWT, so log in after registration.
+      await login(email, password);
+    },
+    [login]
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -115,59 +141,86 @@ setUser(data.user as AuthUser);
       try {
         const token = await AsyncStorage.getItem(TOKEN_KEY);
         const cachedUser = await AsyncStorage.getItem(USER_KEY);
+
         if (!token) return;
-        if (mounted) {
-  setAuthToken(token);
-          if (cachedUser) {
-    setUser(JSON.parse(cachedUser) as AuthUser);
-  }
+
+        if (mounted && cachedUser) {
+  setUser(JSON.parse(cachedUser) as AuthUser);
 }
 
         const response = await fetch(`${API_BASE}/user/profile`, {
           method: 'GET',
-          headers: { Authorization: `Bearer ${token}` },
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         });
+
         const data = await readResponse(response);
+
         if (mounted) {
-          setUser(data.user as AuthUser);
-          await AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user));
-        }
+  setUser(data.user as AuthUser);
+  setAuthToken(token);
+
+  await AsyncStorage.setItem(
+    USER_KEY,
+    JSON.stringify(data.user)
+  );
+}
       } catch (error) {
-        // Clear a session only when the server explicitly rejects it.
+        // Clear the session only when the server explicitly rejects it.
         // Keep the saved session if the API is temporarily unreachable.
         const status = (error as { status?: number })?.status;
+
         if (status === 401 || status === 403 || status === 404) {
           await Promise.all([
             AsyncStorage.removeItem(TOKEN_KEY),
             AsyncStorage.removeItem(USER_KEY),
           ]);
-          if (mounted) setUser(null);
+
+          if (mounted) {
+            setUser(null);
+            setAuthToken(null);
+          }
         }
       } finally {
-        if (mounted) setIsCheckingAuth(false);
+        if (mounted) {
+          setIsCheckingAuth(false);
+        }
       }
     };
 
     restoreSession();
+
     return () => {
       mounted = false;
     };
   }, []);
 
- const value = useMemo(() => ({
-  user,
-  authToken,
-  isCheckingAuth,
-  login,
-  register,
-  logout,
-}), [user, authToken, isCheckingAuth, login, register, logout]);
+  const value = useMemo(
+    () => ({
+      user,
+      authToken,
+      isCheckingAuth,
+      login,
+      register,
+      logout,
+    }),
+    [user, authToken, isCheckingAuth, login, register, logout]
+  );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
 };
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (!context) throw new Error('useAuth must be used inside AuthProvider');
+
+  if (!context) {
+    throw new Error('useAuth must be used inside AuthProvider');
+  }
+
   return context;
 };

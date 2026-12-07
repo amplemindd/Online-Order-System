@@ -1,5 +1,5 @@
 import db from "./db.js";
-import { getFirebaseMessaging } from "./firebaseAdmin.js";
+import { getRiderFirebaseMessaging } from "./firebaseAdmin.js";
 
 export async function notifyAvailableRidersForNewOrder(orderId) {
     try {
@@ -19,7 +19,7 @@ export async function notifyAvailableRidersForNewOrder(orderId) {
             return;
         }
 
-        const messaging = getFirebaseMessaging();
+        const messaging = getRiderFirebaseMessaging();
 
         // One history entry per rider, even if they have multiple devices.
         const ridersMap = new Map();
