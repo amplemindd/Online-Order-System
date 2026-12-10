@@ -75,18 +75,27 @@ export async function calculatePricing(connection, items, couponCode = null) {
     currency: "INR",
     items: pricedItems,
     subtotal,
+
+    // Admin-configured delivery settings
+    deliveryFee: round2(deliveryFee),
+    freeDeliveryThreshold: round2(Number(settings.free_delivery_threshold)),
+
     productTax,
     productTaxAdded: exclusiveProductTax,
-    coupon: coupon ? { code: coupon.code, type: coupon.discount_type, value: Number(coupon.discount_value) } : null,
+    coupon: coupon ? {
+      code: coupon.code,
+      type: coupon.discount_type,
+      value: Number(coupon.discount_value)
+    } : null,
     couponDiscount,
-    deliveryFee: round2(deliveryFee),
+
     smallCartFee: round2(smallCartFee),
     handlingFee: round2(handlingFee),
     platformFee: round2(platformFee),
     serviceFeeTax,
     roundingAdjustment,
     grandTotal: round2(grandTotal)
-  };
+};
 }
 
 export async function savePricingSnapshot(connection, orderId, userId, pricing, couponId = null) {
